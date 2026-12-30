@@ -1,0 +1,236 @@
+{
+  "@@locale": "en",
+  "appTitle": "Al-Qari",
+  "navHome": "Home",
+  "navQuran": "Quran",
+  "navPlaylists": "Playlists",
+  "navProfile": "Profile",
+  "navLogin": "Sign In",
+  "commonBack": "Back",
+  "commonCancel": "Cancel",
+  "commonConfirm": "Confirm",
+  "commonDelete": "Delete",
+  "commonRetry": "Try Again",
+  "commonSave": "Save",
+  "commonEdit": "Edit",
+  "commonCopied": "Copied!",
+  "commonLoading": "Loading...",
+  "commonClear": "Clear",
+  "commonShare": "Share",
+  "settingsTitle": "Settings",
+  "settingsTheme": "Theme",
+  "settingsThemeSystem": "System",
+  "settingsThemeLight": "Light",
+  "settingsThemeDark": "Dark",
+  "settingsLanguage": "Language",
+  "settingsLanguageRu": "Русский",
+  "settingsLanguageEn": "English",
+  "errorNetwork": "Network error. Check your internet connection.",
+  "errorUnauthorized": "Session expired. Please sign in again.",
+  "errorForbidden": "You do not have permission for this action.",
+  "errorNotFound": "Requested resource was not found.",
+  "errorServer": "Server is currently unavailable. Please try again later.",
+  "errorUnknown": "Something went wrong. Please try again.",
+  "settingsStorageTitle": "Offline Storage & Cache",
+  "settingsAudioCacheSize": "Downloaded audio: {sizeMb} MB",
+  "@settingsAudioCacheSize": {
+    "placeholders": {
+      "sizeMb": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsClearAudioCache": "Clear downloaded audio",
+  "settingsClearDataCache": "Clear text cache",
+  "settingsCacheCleared": "Cache cleared",
+  "offlineDownloadSurah": "Download surah audio",
+  "offlineDownloaded": "Downloaded offline",
+  "offlineDeleteAudio": "Remove downloaded audio",
+  "offlineDownloading": "Downloading audio...",
+  "offlineDownloadComplete": "Surah saved for offline listening!",
+  "loginTitle": "Sign in to Al-Qari",
+  "loginSubtitle": "Enter your email and we will send you a passwordless magic link to sign in.",
+  "loginEmailLabel": "Email address",
+  "loginEmailHint": "you@example.com",
+  "loginEmailInvalid": "Please enter a valid email address.",
+  "loginSendLink": "Send Magic Link",
+  "loginSending": "Sending...",
+  "loginSuccessTitle": "Check your inbox!",
+  "loginSuccessSubtitle": "We sent a sign-in link to {email}. It expires in 15 minutes.",
+  "@loginSuccessSubtitle": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "loginHaveToken": "Already have a link or token?",
+  "loginResend": "Send again",
+  "verifyTitle": "Verify Sign-In",
+  "verifySubtitle": "Paste the magic link or token from your email to finish signing in.",
+  "verifyTokenLabel": "Magic link or token",
+  "verifyTokenHint": "https://.../auth/verify?token=... or UUID",
+  "verifyTokenRequired": "Please enter a valid token or link.",
+  "verifySubmit": "Verify & Sign In",
+  "verifyLoading": "Verifying your sign-in link...",
+  "verifyInvalid": "The link is invalid or has expired.",
+  "verifyBackToLogin": "Back to Sign In",
+  "verifySuccessTitle": "Sign-in complete!",
+  "verifySuccessSubtitle": "You are now signed in to Al-Qari.",
+  "verifyReturnToApp": "Return to app",
+  "verifyOpenProfile": "Open profile",
+  "profileTitle": "Profile",
+  "profileSubtitle": "Manage your account settings",
+  "profileUserId": "User ID",
+  "profileEmail": "Email",
+  "profileJoined": "Joined",
+  "profileUsername": "Username",
+  "profileUsernameHint": "Enter username",
+  "profileUsernameInvalid": "Only Latin letters, numbers, _ and - (1–24 chars).",
+  "profileUsernameTaken": "This username is already taken.",
+  "profileUsernameSaved": "Username updated",
+  "profileAvatarUpdated": "Avatar updated",
+  "profileLogout": "Sign Out",
+  "profileLogoutConfirmTitle": "Sign out?",
+  "profileLogoutConfirmBody": "You will need a new magic link to sign in again.",
+  "profileDeleteAccount": "Delete Account",
+  "profileDeleteConfirmTitle": "Delete account permanently?",
+  "profileDeleteConfirmBody": "This action cannot be undone. Your profile data will be removed.",
+  "profileGuestTitle": "You are not signed in",
+  "profileGuestSubtitle": "Sign in to sync playlists and customize your profile.",
+  "profileBannedBanner": "This account is banned.",
+  "profileBanAction": "Ban User",
+  "profileUnbanAction": "Unban User",
+  "profileBanTitle": "Ban {username}",
+  "@profileBanTitle": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "profileBanReasonLabel": "Reason (optional)",
+  "profileBanReasonHint": "Spam, rule violation...",
+  "roleUser": "Member",
+  "rolePremium": "Premium",
+  "roleModerator": "Moderator",
+  "roleAdmin": "Admin",
+  "homeLastReadTitle": "Continue Reading",
+  "homeLastReadSubtitle": "Learning is your path to Hifz!",
+  "homeLastReadContinue": "Continue",
+  "homeSurahOfDayTitle": "Surah of the Day",
+  "homeSurahOfDaySubtitle": "Recommended for reading today",
+  "homeQuotesTitle": "Quotes",
+  "homeOpenSurah": "Read Surah",
+  "quranSearchHint": "Search surah by name or number...",
+  "quranReciter": "Reciter",
+  "quranTranslation": "Translation",
+  "quranTafsir": "Tafsir",
+  "quranRiwayah": "Riwayah",
+  "quranReaderSettings": "Reader Settings",
+  "quranArabicFontSize": "Arabic font size",
+  "quranShowTranscription": "Show transcription",
+  "quranShowTranslation": "Show translation",
+  "quranMeccan": "Meccan",
+  "quranMedinan": "Medinan",
+  "quranVersesCount": "{count} verses",
+  "@quranVersesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "quranSelectedCount": "Selected: {count}",
+  "@quranSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "quranNoResults": "No surahs match your search.",
+  "quranTafsirUnavailable": "Tafsir is unavailable for this verse.",
+  "quranTranslationUnavailable": "Translation is unavailable.",
+  "quranAudioStageNotice": "Audio player will be connected in Stage 3.",
+  "quranQuickSaveStageNotice": "Playlist saving will be connected in Stage 4.",
+  "playerAyahLabel": "Ayah {number}",
+  "@playerAyahLabel": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "playerSpeed": "Speed",
+  "playerRepeatOff": "Repeat off",
+  "playerRepeatAyah": "Repeat ayah",
+  "playerRepeatSurah": "Repeat surah",
+  "playerPreviousAyah": "Previous ayah",
+  "playerNextAyah": "Next ayah",
+  "playerPlay": "Play",
+  "playerPause": "Pause",
+  "playerClose": "Close player",
+  "playerAudioError": "Failed to load audio stream.",
+  "playlistTabOwned": "My Playlists",
+  "playlistTabShared": "Shared",
+  "playlistTabDiscover": "Discover",
+  "playlistCreate": "New Playlist",
+  "playlistEdit": "Edit Playlist",
+  "playlistGuestTitle": "Sign in to use playlists",
+  "playlistGuestDesc": "Create custom Quran study tracks, share them with others, and sync across devices.",
+  "playlistOwnedEmpty": "You have not created any playlists yet.",
+  "playlistSharedEmpty": "No playlists have been shared with you yet.",
+  "playlistDiscoverEmpty": "No public playlists found.",
+  "playlistSearchHint": "Search public playlists or paste invite token...",
+  "playlistSearchTip": "Tip: Paste a private playlist UUID token and press enter to join.",
+  "playlistJoinSuccess": "Joined playlist!",
+  "playlistPublic": "Public",
+  "playlistPrivate": "Private",
+  "playlistByOwner": "By {owner}",
+  "@playlistByOwner": {
+    "placeholders": {
+      "owner": {
+        "type": "String"
+      }
+    }
+  },
+  "playlistRoleOwner": "Owner",
+  "playlistRoleEditor": "Editor",
+  "playlistRoleViewer": "Viewer",
+  "playlistEmptyTracks": "This playlist has no tracks yet.",
+  "playlistDeleteTitle": "Delete playlist?",
+  "playlistDeleteBody": "Are you sure you want to delete this playlist? This cannot be undone.",
+  "playlistFork": "Fork to mine",
+  "playlistForkSuccess": "Playlist copied to your library.",
+  "playlistShareTitle": "Share Private Playlist",
+  "playlistShareRole": "Access role",
+  "playlistShareExpires": "Link expires in",
+  "playlistShareHours": "{hours}h",
+  "@playlistShareHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "playlistShareGenerate": "Generate Token",
+  "playlistShareTokenReady": "Invite token generated",
+  "playlistMembersTitle": "Members",
+  "playlistMembersEmpty": "No collaborators yet.",
+  "playlistTitleLabel": "Playlist title",
+  "playlistTitleHint": "e.g. Morning Adhkar Surahs",
+  "playlistTitleRequired": "Title is required (max 32 characters).",
+  "playlistMakePublic": "Make public",
+  "playlistMakePublicDesc": "Allow everyone to discover this playlist",
+  "playlistTracksHeader": "Tracks",
+  "playlistAddTrack": "Add Track",
+  "playlistSelectSurah": "Surah",
+  "playlistAyahsLabel": "Ayahs (optional)",
+  "playlistAyahsHint": "e.g. 1-7, 255 (empty = full surah)",
+  "playlistFullSurah": "Full surah",
+  "playlistNeedTrack": "Add at least one track before saving.",
+  "playlistQuickSaveTitle": "Save selection to playlist",
+  "playlistQuickSaveSuccess": "Playlist saved!",
+  "playlistOpen": "Open"
+}

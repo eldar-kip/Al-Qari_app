@@ -1,0 +1,27 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "REPLACE_WITH_APPLE_TEAM_ID.com.alqari.alQariMobile",
+        "appIDs": [
+          "REPLACE_WITH_APPLE_TEAM_ID.com.alqari.alQariMobile"
+        ],
+        "paths": [
+          "/auth/verify*",
+          "/register*"
+        ],
+        "components": [
+          {
+            "/": "/auth/verify*",
+            "comment": "Al-Qari magic-link authentication verification"
+          },
+          {
+            "/": "/register*",
+            "comment": "Al-Qari registration / verification alias"
+          }
+        ]
+      }
+    ]
+  }
+}

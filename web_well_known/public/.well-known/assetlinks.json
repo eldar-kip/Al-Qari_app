@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.alqari.al_qari_mobile",
+      "sha256_cert_fingerprints": [
+        "94:FE:96:93:CB:B5:6D:2F:74:FD:0F:72:CE:03:27:3B:E3:99:6B:A2:76:E6:65:B6:9B:65:31:F1:C5:70:9C:3F",
+        "REPLACE_WITH_RELEASE_SHA256_CERT_FINGERPRINT"
+      ]
+    }
+  }
+]
