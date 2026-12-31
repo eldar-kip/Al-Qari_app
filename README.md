@@ -3,40 +3,40 @@
   <br /><br />
   <strong>Al-Qari</strong>
   <br />
-  <sub>Мобильное приложение для чтения, прослушивания и заучивания (хифза) Священного Корана</sub>
+  <sub>Mobile app for reading, listening to, and memorizing (Hifz) the Holy Quran</sub>
   <br /><br />
-  <a href="https://al-qari.ru">al-qari.ru</a> &nbsp;·&nbsp; <a href="https://github.com/LionRapes/Al-Qari-Server">Al-Qari-Server</a>
+  <a href="https://al-qari.ru">al-qari.ru</a> &nbsp;·&nbsp; <a href="https://github.com/AAAmirus/al-qari-api">al-qari-api</a>
 </div>
 
 <br />
 
-> Часть единой экосистемы **Al-Qari** — всё необходимое для ежедневного чтения и системного повторения Корана в одном приложении.
+> Part of the unified **Al-Qari** ecosystem — everything you need for daily Quran reading and structured memorization in one app.
 
 <br />
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <strong>📖 Чтение Корана</strong><br />
-      Все 114 сур с переводом, транскрипцией, тафсиром, выбором чтеца и риваята, а также сохранением последнего прочитанного аята.
+      <strong>📖 Quran Reading</strong><br />
+      All 114 surahs with translations, transliteration, tafsir, selectable reciters and riwayahs, and automatic saving of your last read ayah.
     </td>
     <td width="50%" valign="top">
-      <strong>🎧 Аудиоплеер</strong><br />
-      Синхронизация с текстом, подсветка текущего аята, регулировка скорости чтения и режимы повтора.
+      <strong>🎧 Audio Player</strong><br />
+      Text-synced playback with active ayah highlighting, playback speed controls, and repeat modes.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <strong>📑 Плейлисты для хифза</strong><br />
-      Подборки из целых сур или отдельных диапазонов аятов с воспроизведением целиком или по выбранным отрезкам.
+      <strong>📑 Playlists for Hifz</strong><br />
+      Custom collections of full surahs or specific ayah ranges, playable in full or by individual segments.
     </td>
     <td width="50%" valign="top">
-      <strong>📥 Офлайн-режим</strong><br />
-      Загрузка сур и плейлистов (текст, тафсир и аудио) для чтения и прослушивания без подключения к интернету.
+      <strong>📥 Offline Mode</strong><br />
+      Download surahs and playlists (text, tafsir, and audio) to read and listen without an internet connection.
     </td>
   </tr>
 </table>
 
 <p align="center">
-  <sub>Беспарольный вход по ссылке на почту &nbsp;·&nbsp; Синхронизация плейлистов &nbsp;·&nbsp; Светлая и тёмная темы &nbsp;·&nbsp; Русский и английский языки</sub>
+  <sub>Passwordless email link sign-in &nbsp;·&nbsp; Playlist sync &nbsp;·&nbsp; Light &amp; dark themes &nbsp;·&nbsp; English &amp; Russian</sub>
 </p>
