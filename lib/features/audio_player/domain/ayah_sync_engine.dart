@@ -55,7 +55,32 @@ AyahSyncAction resolveAyahSync({
     }
   }
 
-  // 2. Check if position falls inside an allowed ayah's interval.
+  // 2. Enforce restricted playlist subset boundaries before advancing across ayahs.
+  if (allowedAyahs != null && allowedAyahs.isNotEmpty) {
+    final firstAyah = ordered.first;
+    final lastAyah = ordered.last;
+    final firstTs = timestamps[firstAyah]!;
+    final lastTs = timestamps[lastAyah]!;
+
+    if (positionSeconds > lastTs.endSeconds) {
+      if (repeatMode == AudioRepeatMode.surah) {
+        return AyahSyncSeekTo(
+          seconds: firstTs.startSeconds,
+          targetAyah: firstAyah,
+        );
+      }
+      return const AyahSyncStop();
+    }
+
+    if (positionSeconds < firstTs.startSeconds) {
+      return AyahSyncSeekTo(
+        seconds: firstTs.startSeconds,
+        targetAyah: firstAyah,
+      );
+    }
+  }
+
+  // 3. Check if position falls inside an allowed ayah's interval.
   for (final ayahNumber in ordered) {
     final ts = timestamps[ayahNumber]!;
     if (positionSeconds >= ts.startSeconds &&
@@ -67,7 +92,7 @@ AyahSyncAction resolveAyahSync({
     }
   }
 
-  // 3. Position moved past current ayah's end (gap or non-contiguous playlist subset).
+  // 4. Position moved past current ayah's end (gap or non-contiguous playlist subset).
   if (currentAyah != null) {
     final currentTs = timestamps[currentAyah];
     if (currentTs != null && positionSeconds > currentTs.endSeconds) {
@@ -95,6 +120,16 @@ AyahSyncAction resolveAyahSync({
           );
         }
         return const AyahSyncStop();
+      }
+    }
+  }
+
+  // 5. Jump out of skipped gaps inside restricted subsets even when currentAyah is null.
+  if (allowedAyahs != null && allowedAyahs.isNotEmpty) {
+    for (final ayahNumber in ordered) {
+      final ts = timestamps[ayahNumber]!;
+      if (ts.startSeconds > positionSeconds) {
+        return AyahSyncSeekTo(seconds: ts.startSeconds, targetAyah: ayahNumber);
       }
     }
   }

@@ -8,7 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Main shell hosting the 3 primary tabs, top bar actions, and global mini-player slot.
+/// Main shell hosting the 4 primary tabs, top bar actions, and global mini-player slot.
 class AppScaffoldWithNav extends ConsumerWidget {
   const AppScaffoldWithNav({required this.navigationShell, super.key});
 
@@ -95,6 +95,13 @@ class AppScaffoldWithNav extends ConsumerWidget {
                     icon: const Icon(Icons.playlist_play_outlined),
                     selectedIcon: const Icon(Icons.playlist_play_rounded),
                     label: l10n.navPlaylists,
+                  ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.download_for_offline_outlined),
+                    selectedIcon: const Icon(
+                      Icons.download_for_offline_rounded,
+                    ),
+                    label: l10n.navDownloads,
                   ),
                 ],
               ),

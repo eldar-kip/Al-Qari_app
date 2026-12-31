@@ -330,14 +330,17 @@ final class UnifiedSurahFamily extends $Family
 }
 
 /// Persists and exposes the user's last reading position across sessions.
+/// Returns `null` on fresh launch before the user has opened any surah.
 
 @ProviderFor(LastReadNotifier)
 final lastReadProvider = LastReadNotifierProvider._();
 
 /// Persists and exposes the user's last reading position across sessions.
+/// Returns `null` on fresh launch before the user has opened any surah.
 final class LastReadNotifierProvider
-    extends $NotifierProvider<LastReadNotifier, LastReadProgress> {
+    extends $NotifierProvider<LastReadNotifier, LastReadProgress?> {
   /// Persists and exposes the user's last reading position across sessions.
+  /// Returns `null` on fresh launch before the user has opened any surah.
   LastReadNotifierProvider._()
     : super(
         from: null,
@@ -357,29 +360,30 @@ final class LastReadNotifierProvider
   LastReadNotifier create() => LastReadNotifier();
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(LastReadProgress value) {
+  Override overrideWithValue(LastReadProgress? value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<LastReadProgress>(value),
+      providerOverride: $SyncValueProvider<LastReadProgress?>(value),
     );
   }
 }
 
-String _$lastReadNotifierHash() => r'9e002445ae1f323e5101a209fa99511eb7388866';
+String _$lastReadNotifierHash() => r'0e90a08fbae285f381ca1f2501529bd6a37a429b';
 
 /// Persists and exposes the user's last reading position across sessions.
+/// Returns `null` on fresh launch before the user has opened any surah.
 
-abstract class _$LastReadNotifier extends $Notifier<LastReadProgress> {
-  LastReadProgress build();
+abstract class _$LastReadNotifier extends $Notifier<LastReadProgress?> {
+  LastReadProgress? build();
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
-    final ref = this.ref as $Ref<LastReadProgress, LastReadProgress>;
+    final ref = this.ref as $Ref<LastReadProgress?, LastReadProgress?>;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<LastReadProgress, LastReadProgress>,
-              LastReadProgress,
+              AnyNotifier<LastReadProgress?, LastReadProgress?>,
+              LastReadProgress?,
               Object?,
               Object?
             >;

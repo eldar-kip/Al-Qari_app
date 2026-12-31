@@ -81,4 +81,62 @@ void main() {
     expect(member.resolvedUserId, 'u-2');
     expect(member.addedAt, isNotNull);
   });
+
+  test('getOwnedPlaylists and getSharedPlaylists cache lists and fall back offline', () async {
+    final nowMicros = DateTime.utc(2026, 5, 1).microsecondsSinceEpoch;
+    when(() => remote.getOwnedPlaylists()).thenAnswer(
+      (_) async => {
+        'user_id': 'u-1',
+        'playlists': [
+          {
+            'id': 'own-1',
+            'title': 'Cached Owned',
+            'data': r'1%hafs$rec_64k@ru#saddi:1-7',
+            'is_public': false,
+            'created_at': nowMicros,
+            'updated_at': nowMicros,
+          },
+        ],
+      },
+    );
+    when(() => remote.getSharedPlaylists()).thenAnswer(
+      (_) async => {
+        'user_id': 'u-1',
+        'playlists': [
+          {
+            'id': 'sh-1',
+            'title': 'Cached Shared',
+            'data': r'2%hafs$rec_64k@ru#saddi:255',
+            'is_public': false,
+            'role': 'viewer',
+            'created_at': nowMicros,
+            'updated_at': nowMicros,
+          },
+        ],
+      },
+    );
+
+    final owned = await repo.getOwnedPlaylists(cacheUserId: 'u-1');
+    final shared = await repo.getSharedPlaylists(cacheUserId: 'u-1');
+    expect(owned, isA<Success<List<PlaylistEntity>>>());
+    expect(shared, isA<Success<List<PlaylistEntity>>>());
+
+    final cachedOwned = await repo.getCachedOwnedPlaylists('u-1');
+    final cachedShared = await repo.getCachedSharedPlaylists('u-1');
+    expect(cachedOwned?.single.title, 'Cached Owned');
+    expect(cachedShared?.single.title, 'Cached Shared');
+
+    // Offline fallback returns cached playlists when remote throws.
+    when(() => remote.getOwnedPlaylists()).thenThrow(Exception('Offline'));
+    final fallback = await repo.getOwnedPlaylists(cacheUserId: 'u-1');
+    expect(fallback, isA<Success<List<PlaylistEntity>>>());
+    expect(
+      (fallback as Success<List<PlaylistEntity>>).data.single.title,
+      'Cached Owned',
+    );
+
+    await repo.clearUserPlaylistCaches('u-1');
+    expect(await repo.getCachedOwnedPlaylists('u-1'), isNull);
+    expect(await repo.getCachedSharedPlaylists('u-1'), isNull);
+  });
 }

@@ -6,16 +6,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Modal BottomSheet for selecting riwayah, reciter, translation, tafsir, and display options.
+///
+/// When [offlineDisplayOnly] is `true`, only font size, transcription, and translation
+/// toggles are displayed (since riwayah, reciter, language, and tafsir are fixed in the
+/// downloaded offline bundle).
 class ReaderSettingsSheet extends ConsumerWidget {
-  const ReaderSettingsSheet({super.key});
+  const ReaderSettingsSheet({this.offlineDisplayOnly = false, super.key});
 
-  static Future<void> show(BuildContext context) {
+  final bool offlineDisplayOnly;
+
+  static Future<void> show(
+    BuildContext context, {
+    bool offlineDisplayOnly = false,
+  }) {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      builder: (_) => const ReaderSettingsSheet(),
+      builder: (_) =>
+          ReaderSettingsSheet(offlineDisplayOnly: offlineDisplayOnly),
     );
   }
 
@@ -24,10 +34,11 @@ class ReaderSettingsSheet extends ConsumerWidget {
     final l10n = context.l10n;
     final colors = context.appColors;
     final settings = ref.watch(quranReaderSettingsProvider);
-    final metadataAsync = ref.watch(quranMetadataProvider);
-    final metadata = metadataAsync.value;
     final notifier = ref.read(quranReaderSettingsProvider.notifier);
 
+    final metadata = offlineDisplayOnly
+        ? null
+        : ref.watch(quranMetadataProvider).value;
     final riwayahs = metadata?.riwayahList ?? const <RiwayahInfo>[];
     final currentRiwayah = metadata?.riwayahs[settings.riwayahId];
     final reciters = currentRiwayah?.reciters ?? const <ReciterInfo>[];
@@ -36,8 +47,8 @@ class ReaderSettingsSheet extends ConsumerWidget {
 
     return DraggableScrollableSheet(
       expand: false,
-      initialChildSize: 0.78,
-      minChildSize: 0.45,
+      initialChildSize: offlineDisplayOnly ? 0.52 : 0.78,
+      minChildSize: 0.38,
       maxChildSize: 0.92,
       builder: (context, scrollController) {
         return ListView(
@@ -52,94 +63,96 @@ class ReaderSettingsSheet extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 18),
-            if (riwayahs.isNotEmpty) ...[
-              _DropdownField<String>(
-                label: l10n.quranRiwayah,
-                value: riwayahs.any((r) => r.id == settings.riwayahId)
-                    ? settings.riwayahId
-                    : riwayahs.first.id,
-                items: riwayahs
-                    .map(
-                      (r) => DropdownMenuItem<String>(
-                        value: r.id,
-                        child: Text(r.displayName),
-                      ),
-                    )
-                    .toList(growable: false),
-                onChanged: (val) {
-                  if (val != null) notifier.setRiwayah(val, metadata);
-                },
-              ),
-              const SizedBox(height: 14),
-            ],
-            if (reciters.isNotEmpty) ...[
-              _DropdownField<String>(
-                label: l10n.quranReciter,
-                value: reciters.any((r) => r.id == settings.reciterId)
-                    ? settings.reciterId
-                    : reciters.first.id,
-                items: reciters
-                    .map(
-                      (r) => DropdownMenuItem<String>(
-                        value: r.id,
-                        child: Text(
-                          '${r.displayName} (${r.bitrate})',
-                          overflow: TextOverflow.ellipsis,
+            if (!offlineDisplayOnly) ...[
+              if (riwayahs.isNotEmpty) ...[
+                _DropdownField<String>(
+                  label: l10n.quranRiwayah,
+                  value: riwayahs.any((r) => r.id == settings.riwayahId)
+                      ? settings.riwayahId
+                      : riwayahs.first.id,
+                  items: riwayahs
+                      .map(
+                        (r) => DropdownMenuItem<String>(
+                          value: r.id,
+                          child: Text(r.displayName),
                         ),
-                      ),
-                    )
-                    .toList(growable: false),
-                onChanged: (val) {
-                  if (val != null) notifier.setReciter(val);
-                },
-              ),
-              const SizedBox(height: 14),
-            ],
-            if (translations.isNotEmpty) ...[
-              _DropdownField<String>(
-                label: l10n.quranTranslation,
-                value: translations.contains(settings.languageId)
-                    ? settings.languageId
-                    : translations.first,
-                items: translations
-                    .map(
-                      (t) => DropdownMenuItem<String>(
-                        value: t,
-                        child: Text(t.toUpperCase()),
-                      ),
-                    )
-                    .toList(growable: false),
-                onChanged: (val) {
-                  if (val != null) notifier.setLanguage(val);
-                },
-              ),
-              const SizedBox(height: 14),
-            ],
-            if (tafsirs.isNotEmpty) ...[
-              _DropdownField<String>(
-                label: l10n.quranTafsir,
-                value: tafsirs.contains(settings.tafsirId)
-                    ? settings.tafsirId
-                    : tafsirs.first,
-                items: tafsirs
-                    .map(
-                      (t) => DropdownMenuItem<String>(
-                        value: t,
-                        child: Text(
-                          t.replaceAll('-', ' '),
-                          overflow: TextOverflow.ellipsis,
+                      )
+                      .toList(growable: false),
+                  onChanged: (val) {
+                    if (val != null) notifier.setRiwayah(val, metadata);
+                  },
+                ),
+                const SizedBox(height: 14),
+              ],
+              if (reciters.isNotEmpty) ...[
+                _DropdownField<String>(
+                  label: l10n.quranReciter,
+                  value: reciters.any((r) => r.id == settings.reciterId)
+                      ? settings.reciterId
+                      : reciters.first.id,
+                  items: reciters
+                      .map(
+                        (r) => DropdownMenuItem<String>(
+                          value: r.id,
+                          child: Text(
+                            '${r.displayName} (${r.bitrate})',
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                      ),
-                    )
-                    .toList(growable: false),
-                onChanged: (val) {
-                  if (val != null) notifier.setTafsir(val);
-                },
-              ),
-              const SizedBox(height: 18),
+                      )
+                      .toList(growable: false),
+                  onChanged: (val) {
+                    if (val != null) notifier.setReciter(val);
+                  },
+                ),
+                const SizedBox(height: 14),
+              ],
+              if (translations.isNotEmpty) ...[
+                _DropdownField<String>(
+                  label: l10n.quranTranslation,
+                  value: translations.contains(settings.languageId)
+                      ? settings.languageId
+                      : translations.first,
+                  items: translations
+                      .map(
+                        (t) => DropdownMenuItem<String>(
+                          value: t,
+                          child: Text(t.toUpperCase()),
+                        ),
+                      )
+                      .toList(growable: false),
+                  onChanged: (val) {
+                    if (val != null) notifier.setLanguage(val);
+                  },
+                ),
+                const SizedBox(height: 14),
+              ],
+              if (tafsirs.isNotEmpty) ...[
+                _DropdownField<String>(
+                  label: l10n.quranTafsir,
+                  value: tafsirs.contains(settings.tafsirId)
+                      ? settings.tafsirId
+                      : tafsirs.first,
+                  items: tafsirs
+                      .map(
+                        (t) => DropdownMenuItem<String>(
+                          value: t,
+                          child: Text(
+                            t.replaceAll('-', ' '),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      )
+                      .toList(growable: false),
+                  onChanged: (val) {
+                    if (val != null) notifier.setTafsir(val);
+                  },
+                ),
+                const SizedBox(height: 18),
+              ],
+              const Divider(),
+              const SizedBox(height: 12),
             ],
-            const Divider(),
-            const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [

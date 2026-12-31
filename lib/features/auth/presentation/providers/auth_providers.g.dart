@@ -181,7 +181,7 @@ final class AuthSessionNotifierProvider
 }
 
 String _$authSessionNotifierHash() =>
-    r'189e0679109d0524dec7c9be55462c2a9e54e4ce';
+    r'e5ad193ddf9b65950be99f6f8c8f17d811c3dde2';
 
 /// Global authentication session controller.
 

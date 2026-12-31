@@ -105,19 +105,15 @@ final class PlaylistRepositoryProvider
 String _$playlistRepositoryHash() =>
     r'458dee1b536be9a7693f113b66888eee72a91b7a';
 
-@ProviderFor(ownedPlaylists)
+/// Cache-first owned playlists list with background server sync when changes occur.
+
+@ProviderFor(OwnedPlaylists)
 final ownedPlaylistsProvider = OwnedPlaylistsProvider._();
 
+/// Cache-first owned playlists list with background server sync when changes occur.
 final class OwnedPlaylistsProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<List<PlaylistEntity>>,
-          List<PlaylistEntity>,
-          FutureOr<List<PlaylistEntity>>
-        >
-    with
-        $FutureModifier<List<PlaylistEntity>>,
-        $FutureProvider<List<PlaylistEntity>> {
+    extends $AsyncNotifierProvider<OwnedPlaylists, List<PlaylistEntity>> {
+  /// Cache-first owned playlists list with background server sync when changes occur.
   OwnedPlaylistsProvider._()
     : super(
         from: null,
@@ -134,31 +130,45 @@ final class OwnedPlaylistsProvider
 
   @$internal
   @override
-  $FutureProviderElement<List<PlaylistEntity>> $createElement(
-    $ProviderPointer pointer,
-  ) => $FutureProviderElement(pointer);
+  OwnedPlaylists create() => OwnedPlaylists();
+}
 
+String _$ownedPlaylistsHash() => r'd7876b7b053db1b7b2af38f134c369687e6f7c0d';
+
+/// Cache-first owned playlists list with background server sync when changes occur.
+
+abstract class _$OwnedPlaylists extends $AsyncNotifier<List<PlaylistEntity>> {
+  FutureOr<List<PlaylistEntity>> build();
+  @$mustCallSuper
   @override
-  FutureOr<List<PlaylistEntity>> create(Ref ref) {
-    return ownedPlaylists(ref);
+  WhenComplete runBuild() {
+    final ref =
+        this.ref
+            as $Ref<AsyncValue<List<PlaylistEntity>>, List<PlaylistEntity>>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<
+                AsyncValue<List<PlaylistEntity>>,
+                List<PlaylistEntity>
+              >,
+              AsyncValue<List<PlaylistEntity>>,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
   }
 }
 
-String _$ownedPlaylistsHash() => r'752e520079ffd5462c318be5e47fd49703374a95';
+/// Cache-first shared playlists list with background server sync when changes occur.
 
-@ProviderFor(sharedPlaylists)
+@ProviderFor(SharedPlaylists)
 final sharedPlaylistsProvider = SharedPlaylistsProvider._();
 
+/// Cache-first shared playlists list with background server sync when changes occur.
 final class SharedPlaylistsProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<List<PlaylistEntity>>,
-          List<PlaylistEntity>,
-          FutureOr<List<PlaylistEntity>>
-        >
-    with
-        $FutureModifier<List<PlaylistEntity>>,
-        $FutureProvider<List<PlaylistEntity>> {
+    extends $AsyncNotifierProvider<SharedPlaylists, List<PlaylistEntity>> {
+  /// Cache-first shared playlists list with background server sync when changes occur.
   SharedPlaylistsProvider._()
     : super(
         from: null,
@@ -175,17 +185,35 @@ final class SharedPlaylistsProvider
 
   @$internal
   @override
-  $FutureProviderElement<List<PlaylistEntity>> $createElement(
-    $ProviderPointer pointer,
-  ) => $FutureProviderElement(pointer);
-
-  @override
-  FutureOr<List<PlaylistEntity>> create(Ref ref) {
-    return sharedPlaylists(ref);
-  }
+  SharedPlaylists create() => SharedPlaylists();
 }
 
-String _$sharedPlaylistsHash() => r'4e8012f0addbf0b0f33bb75a6e449131d27a8800';
+String _$sharedPlaylistsHash() => r'a1b9efc7a9f116bd95b7a5d1f1bd144d45ad894b';
+
+/// Cache-first shared playlists list with background server sync when changes occur.
+
+abstract class _$SharedPlaylists extends $AsyncNotifier<List<PlaylistEntity>> {
+  FutureOr<List<PlaylistEntity>> build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref =
+        this.ref
+            as $Ref<AsyncValue<List<PlaylistEntity>>, List<PlaylistEntity>>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<
+                AsyncValue<List<PlaylistEntity>>,
+                List<PlaylistEntity>
+              >,
+              AsyncValue<List<PlaylistEntity>>,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
 
 @ProviderFor(publicPlaylists)
 final publicPlaylistsProvider = PublicPlaylistsFamily._();

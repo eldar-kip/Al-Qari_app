@@ -79,14 +79,15 @@ final class AudioDownloadsState {
 class AudioDownloadsController extends _$AudioDownloadsController {
   @override
   AudioDownloadsState build() {
-    unawaited(_syncFromDisk());
+    unawaited(syncFromDisk());
     return const AudioDownloadsState();
   }
 
-  Future<void> _syncFromDisk() async {
+  Future<void> syncFromDisk() async {
     final keys = await ref
         .read(audioCacheRepositoryProvider)
         .listDownloadedKeys();
+    if (!ref.mounted) return;
     state = AudioDownloadsState(
       downloadedKeys: keys,
       progressByKey: state.progressByKey,
@@ -230,6 +231,9 @@ class GlobalAudioController extends _$GlobalAudioController {
   DateTime? _urlLoadedAt;
   bool _isLocalFileSource = false;
   bool _isSyncSeeking = false;
+  int _loadGeneration = 0;
+  bool _isLoadingSource = false;
+  bool _acceptDurationEvents = true;
 
   AudioEngine get _engine => ref.read(audioEngineProvider);
 
@@ -251,17 +255,22 @@ class GlobalAudioController extends _$GlobalAudioController {
   }
 
   void _onPosition(Duration position) {
-    if (!state.hasTrack) return;
+    if (!state.hasTrack || _isLoadingSource) return;
 
     state = state.copyWith(position: position);
     if (!state.isPlaying || _isSyncSeeking) return;
+
+    final effectiveRepeatMode =
+        (state.hasQueue && state.repeatMode == AudioRepeatMode.surah)
+        ? AudioRepeatMode.none
+        : state.repeatMode;
 
     final action = resolveAyahSync(
       positionSeconds: position.inMilliseconds / 1000.0,
       currentAyah: state.activeAyahNumber,
       timestamps: state.timestamps,
       allowedAyahs: state.allowedAyahs,
-      repeatMode: state.repeatMode,
+      repeatMode: effectiveRepeatMode,
     );
 
     switch (action) {
@@ -275,43 +284,94 @@ class GlobalAudioController extends _$GlobalAudioController {
           _guardedSeek(Duration(milliseconds: (seconds * 1000).round())),
         );
       case AyahSyncStop():
-        unawaited(_engine.pause());
+        _handleTrackCompleted();
+    }
+  }
+
+  void _handleTrackCompleted() {
+    if (state.hasNextTrack) {
+      unawaited(_advanceToQueueIndex(state.queueIndex + 1));
+      return;
+    }
+
+    if (state.hasQueue) {
+      if (state.repeatMode == AudioRepeatMode.surah) {
+        unawaited(_advanceToQueueIndex(0));
+        return;
+      }
+      if (state.hasWholePlaylistTimeline) {
+        final endPos = state.rangeEndPosition ?? state.duration;
         state = state.copyWith(
           status: AudioStatus.paused,
+          position: endPos,
           clearActiveAyah: true,
         );
+        unawaited(_engine.pause());
+        return;
+      }
+      final startPos = state.rangeStartPosition;
+      state = state.copyWith(
+        status: AudioStatus.paused,
+        position: startPos ?? Duration.zero,
+        clearActiveAyah: true,
+      );
+      unawaited(_pauseAndResetTo(startPos));
+      return;
+    }
+
+    if (state.repeatMode == AudioRepeatMode.surah) {
+      final ordered = state.orderedPlayableAyahs;
+      final startSeconds = ordered.isNotEmpty
+          ? (state.timestamps[ordered.first]?.startSeconds ?? 0.0)
+          : 0.0;
+      final startPos = Duration(milliseconds: (startSeconds * 1000).round());
+      state = state.copyWith(
+        activeAyahNumber: ordered.isNotEmpty ? ordered.first : null,
+        position: startPos,
+      );
+      unawaited(_restartFrom(startPos));
+      return;
+    }
+
+    final startPos = state.rangeStartPosition;
+    state = state.copyWith(
+      status: AudioStatus.paused,
+      position: startPos ?? Duration.zero,
+      clearActiveAyah: true,
+    );
+    unawaited(_pauseAndResetTo(startPos));
+  }
+
+  Future<void> _pauseAndResetTo(Duration? startPos) async {
+    await _engine.pause();
+    if (startPos != null) {
+      await _guardedSeek(startPos);
     }
   }
 
   void _onDuration(Duration? duration) {
-    if (duration == null) return;
+    if (duration == null || !_acceptDurationEvents) return;
     state = state.copyWith(duration: duration);
+    if (duration.inMilliseconds > 0 &&
+        state.queueIndex >= 0 &&
+        state.queueIndex < state.queue.length &&
+        state.queue[state.queueIndex].estimatedDurationSeconds <= 0) {
+      final secs = duration.inMilliseconds / 1000.0;
+      final existingKnown = state.queue[state.queueIndex].knownDurationSeconds;
+      if (existingKnown == null || (existingKnown - secs).abs() > 0.05) {
+        final updatedQueue = List<AudioQueueItem>.of(state.queue);
+        updatedQueue[state.queueIndex] = updatedQueue[state.queueIndex]
+            .copyWith(knownDurationSeconds: secs);
+        state = state.copyWith(queue: List.unmodifiable(updatedQueue));
+      }
+    }
   }
 
   void _onPlaybackEvent(EnginePlaybackEvent event) {
-    if (!state.hasTrack) return;
+    if (!state.hasTrack || _isLoadingSource) return;
 
     if (event.completed) {
-      if (state.repeatMode == AudioRepeatMode.surah) {
-        final ordered = state.orderedPlayableAyahs;
-        final startSeconds = ordered.isNotEmpty
-            ? state.timestamps[ordered.first]?.startSeconds ?? 0.0
-            : 0.0;
-        state = state.copyWith(
-          activeAyahNumber: ordered.isNotEmpty ? ordered.first : null,
-          position: Duration(milliseconds: (startSeconds * 1000).round()),
-        );
-        unawaited(
-          _restartFrom(Duration(milliseconds: (startSeconds * 1000).round())),
-        );
-        return;
-      }
-
-      state = state.copyWith(
-        status: AudioStatus.paused,
-        position: Duration.zero,
-        clearActiveAyah: true,
-      );
+      _handleTrackCompleted();
       return;
     }
 
@@ -354,6 +414,7 @@ class GlobalAudioController extends _$GlobalAudioController {
     int? startAyahNumber,
   }) async {
     final isSameTrack =
+        state.playlistId == null &&
         state.surahId == surahId &&
         state.riwayahId == riwayahId &&
         state.reciterId == reciterId &&
@@ -371,10 +432,12 @@ class GlobalAudioController extends _$GlobalAudioController {
         return;
       }
       if (ts != null) {
-        state = state.copyWith(activeAyahNumber: startAyahNumber);
-        await _guardedSeek(
-          Duration(milliseconds: (ts.startSeconds * 1000).round()),
+        final target = Duration(milliseconds: (ts.startSeconds * 1000).round());
+        state = state.copyWith(
+          activeAyahNumber: startAyahNumber,
+          position: target,
         );
+        await _guardedSeek(target);
         if (!state.isPlaying) {
           await _resumeOrRefresh();
         }
@@ -390,6 +453,245 @@ class GlobalAudioController extends _$GlobalAudioController {
         ? state.progress
         : 0.0;
 
+    await _loadTrackSource(
+      surahId: surahId,
+      riwayahId: riwayahId,
+      reciterId: reciterId,
+      surahName: surahName,
+      reciterName: reciterName,
+      timestamps: timestamps,
+      allowedAyahs: allowedAyahs,
+      startAyahNumber: startAyahNumber,
+      preserveRatio: preserveRatio,
+      clearQueue: true,
+    );
+  }
+
+  /// Starts or toggles playback of a multi-track playlist queue across surahs.
+  Future<void> playPlaylistQueue({
+    required String playlistId,
+    required List<AudioQueueItem> items,
+    String? playlistTitle,
+    int startIndex = 0,
+    int? startAyahNumber,
+    PlaylistTimelineScope timelineScope = PlaylistTimelineScope.track,
+  }) async {
+    if (items.isEmpty) return;
+    final safeIndex = startIndex.clamp(0, items.length - 1);
+    final item = items[safeIndex];
+    final immutableQueue = List<AudioQueueItem>.unmodifiable(items);
+    final resolvedTitle = (playlistTitle != null && playlistTitle.isNotEmpty)
+        ? playlistTitle
+        : (state.playlistId == playlistId ? state.playlistTitle : null);
+
+    final isSameTrackSource =
+        state.playlistId == playlistId &&
+        state.queueIndex == safeIndex &&
+        state.surahId == item.surahId &&
+        state.riwayahId == item.riwayahId &&
+        state.reciterId == item.reciterId &&
+        _sameAyahSubset(state.allowedAyahs, item.allowedAyahs);
+
+    if (isSameTrackSource) {
+      if (state.timelineScope != timelineScope) {
+        state = state.copyWith(
+          timelineScope: timelineScope,
+          playlistTitle: resolvedTitle,
+          queue: immutableQueue,
+        );
+        if (timelineScope == PlaylistTimelineScope.wholePlaylist) {
+          final hydrated = await _hydrateQueueTimestamps(immutableQueue);
+          if (!ref.mounted || state.playlistId != playlistId) return;
+          state = state.copyWith(queue: hydrated);
+        }
+        if (startAyahNumber != null &&
+            state.activeAyahNumber != startAyahNumber) {
+          final ts = state.timestamps[startAyahNumber];
+          if (ts != null) {
+            final target = Duration(
+              milliseconds: (ts.startSeconds * 1000).round(),
+            );
+            state = state.copyWith(
+              activeAyahNumber: startAyahNumber,
+              position: target,
+            );
+            await _guardedSeek(target);
+          }
+        } else if (startAyahNumber == null &&
+            timelineScope == PlaylistTimelineScope.wholePlaylist) {
+          final ordered = state.orderedPlayableAyahs;
+          final target = state.rangeStartPosition ?? Duration.zero;
+          state = state.copyWith(
+            activeAyahNumber: ordered.isNotEmpty
+                ? ordered.first
+                : state.activeAyahNumber,
+            position: target,
+          );
+          await _guardedSeek(target);
+        }
+        if (!state.isPlaying) {
+          await _resumeOrRefresh();
+        }
+        return;
+      }
+
+      if (resolvedTitle != null && resolvedTitle != state.playlistTitle) {
+        state = state.copyWith(playlistTitle: resolvedTitle);
+      }
+
+      if (startAyahNumber == null) {
+        await togglePlayPause();
+        return;
+      }
+
+      final ts = state.timestamps[startAyahNumber];
+      if (state.activeAyahNumber == startAyahNumber) {
+        await togglePlayPause();
+        return;
+      }
+      if (ts != null) {
+        final target = Duration(milliseconds: (ts.startSeconds * 1000).round());
+        state = state.copyWith(
+          activeAyahNumber: startAyahNumber,
+          position: target,
+        );
+        await _guardedSeek(target);
+        if (!state.isPlaying) {
+          await _resumeOrRefresh();
+        }
+        return;
+      }
+    }
+
+    await _loadTrackSource(
+      surahId: item.surahId,
+      riwayahId: item.riwayahId,
+      reciterId: item.reciterId,
+      surahName: item.surahName,
+      reciterName: item.reciterName,
+      timestamps: item.timestamps,
+      allowedAyahs: item.allowedAyahs,
+      startAyahNumber: startAyahNumber,
+      playlistId: playlistId,
+      playlistTitle: resolvedTitle,
+      queue: immutableQueue,
+      queueIndex: safeIndex,
+      timelineScope: timelineScope,
+    );
+  }
+
+  Future<void> _advanceToQueueIndex(
+    int index, {
+    bool startAtLastAyah = false,
+    Duration? startPositionOverride,
+    int? startAyahOverride,
+    bool autoPlay = true,
+  }) async {
+    if (index < 0 || index >= state.queue.length) return;
+    final item = state.queue[index];
+    await _loadTrackSource(
+      surahId: item.surahId,
+      riwayahId: item.riwayahId,
+      reciterId: item.reciterId,
+      surahName: item.surahName,
+      reciterName: item.reciterName,
+      timestamps: item.timestamps,
+      allowedAyahs: item.allowedAyahs,
+      startAtLastAyah: startAtLastAyah,
+      startPositionOverride: startPositionOverride,
+      startAyahOverride: startAyahOverride,
+      autoPlay: autoPlay,
+      playlistId: state.playlistId,
+      playlistTitle: state.playlistTitle,
+      queue: state.queue,
+      queueIndex: index,
+      timelineScope: state.timelineScope,
+    );
+  }
+
+  Future<List<AudioQueueItem>> _hydrateQueueTimestamps(
+    List<AudioQueueItem> items,
+  ) async {
+    final missingPairs = <({String riwayahId, String reciterId})>{};
+    for (final item in items) {
+      if (item.estimatedDurationSeconds <= 0) {
+        missingPairs.add((
+          riwayahId: item.riwayahId,
+          reciterId: item.reciterId,
+        ));
+      }
+    }
+    if (missingPairs.isEmpty) return items;
+
+    final repo = ref.read(quranRepositoryProvider);
+    final pairsList = missingPairs.toList(growable: false);
+    final results = await Future.wait(
+      pairsList.map(
+        (pair) => repo.getTimestamps(
+          riwayahId: pair.riwayahId,
+          reciterId: pair.reciterId,
+        ),
+      ),
+    );
+
+    final lookup = <String, Map<int, AyahTimestamp>>{};
+    for (var i = 0; i < pairsList.length; i++) {
+      final pair = pairsList[i];
+      final res = results[i];
+      if (res case Success(:final data)) {
+        for (final surahTs in data) {
+          lookup['${pair.riwayahId}|${pair.reciterId}|${surahTs.surahId}'] =
+              surahTs.verses;
+        }
+      }
+    }
+
+    if (lookup.isEmpty) return items;
+
+    var changed = false;
+    final updated = List<AudioQueueItem>.of(items);
+    for (var i = 0; i < updated.length; i++) {
+      final item = updated[i];
+      if (item.estimatedDurationSeconds > 0) continue;
+      final fetched =
+          lookup['${item.riwayahId}|${item.reciterId}|${item.surahId}'];
+      if (fetched != null && fetched.isNotEmpty) {
+        updated[i] = item.copyWith(timestamps: fetched);
+        changed = true;
+      }
+    }
+    return changed ? List<AudioQueueItem>.unmodifiable(updated) : items;
+  }
+
+  Future<void> _loadTrackSource({
+    required int surahId,
+    required String riwayahId,
+    required String reciterId,
+    required String surahName,
+    required String reciterName,
+    Map<int, AyahTimestamp>? timestamps,
+    List<int>? allowedAyahs,
+    int? startAyahNumber,
+    bool startAtLastAyah = false,
+    Duration? startPositionOverride,
+    int? startAyahOverride,
+    bool autoPlay = true,
+    double preserveRatio = 0.0,
+    String? playlistId,
+    String? playlistTitle,
+    List<AudioQueueItem>? queue,
+    int? queueIndex,
+    bool clearQueue = false,
+    PlaylistTimelineScope timelineScope = PlaylistTimelineScope.track,
+  }) async {
+    final gen = ++_loadGeneration;
+    _isLoadingSource = true;
+    _acceptDurationEvents = false;
+
+    final effectiveScope = clearQueue
+        ? PlaylistTimelineScope.track
+        : timelineScope;
+
     state = state.copyWith(
       status: AudioStatus.loading,
       surahId: surahId,
@@ -399,113 +701,210 @@ class GlobalAudioController extends _$GlobalAudioController {
       reciterName: reciterName,
       allowedAyahs: allowedAyahs,
       clearAllowedAyahs: allowedAyahs == null,
-      activeAyahNumber: startAyahNumber,
-      clearActiveAyah: startAyahNumber == null,
-      position: Duration.zero,
+      activeAyahNumber: startAyahOverride ?? startAyahNumber,
+      clearActiveAyah: (startAyahOverride ?? startAyahNumber) == null,
+      timestamps: timestamps ?? const <int, AyahTimestamp>{},
+      position: startPositionOverride ?? Duration.zero,
+      duration: Duration.zero,
       clearError: true,
+      playlistId: playlistId,
+      playlistTitle: playlistTitle,
+      queue: queue,
+      queueIndex: queueIndex,
+      clearQueue: clearQueue,
+      timelineScope: effectiveScope,
     );
 
-    final repo = ref.read(quranRepositoryProvider);
-    final resolvedTimestamps =
-        timestamps ??
-        await _loadTimestampsForSurah(
-          riwayahId: riwayahId,
-          reciterId: reciterId,
-          surahId: surahId,
-        );
-
-    final localPath = await ref
-        .read(audioCacheRepositoryProvider)
-        .getLocalFilePath(
-          riwayahId: riwayahId,
-          reciterId: reciterId,
-          surahId: surahId,
-        );
-
-    Duration? initialPosition;
-    int? initialAyah = startAyahNumber;
-    if (initialAyah == null &&
-        allowedAyahs != null &&
-        allowedAyahs.isNotEmpty) {
-      initialAyah = allowedAyahs.first;
-    }
-    if (initialAyah != null) {
-      final ts = resolvedTimestamps[initialAyah];
-      if (ts != null) {
-        initialPosition = Duration(
-          milliseconds: (ts.startSeconds * 1000).round(),
-        );
-      }
-    }
-
-    if (localPath != null) {
-      state = state.copyWith(
-        timestamps: resolvedTimestamps,
-        activeAyahNumber: initialAyah,
-        clearActiveAyah: initialAyah == null,
-      );
+    try {
       try {
-        await _engine.setFilePath(localPath, initialPosition: initialPosition);
-        _isLocalFileSource = true;
-        _urlLoadedAt = null;
-        await _engine.setSpeed(state.speed);
-        if (preserveRatio > 0 && state.duration > Duration.zero) {
-          final targetMs = (state.duration.inMilliseconds * preserveRatio)
-              .round();
-          await _guardedSeek(Duration(milliseconds: targetMs));
+        await _engine.pause();
+      } catch (_) {
+        // Ignore pause errors when switching away from an uninitialized source.
+      }
+      if (gen != _loadGeneration || !ref.mounted) return;
+
+      var resolvedTimestamps = (timestamps != null && timestamps.isNotEmpty)
+          ? timestamps
+          : const <int, AyahTimestamp>{};
+
+      if (effectiveScope == PlaylistTimelineScope.wholePlaylist &&
+          state.queue.isNotEmpty) {
+        final hydrated = await _hydrateQueueTimestamps(state.queue);
+        if (gen != _loadGeneration || !ref.mounted) return;
+        if (!identical(hydrated, state.queue)) {
+          state = state.copyWith(queue: hydrated);
         }
-        state = state.copyWith(status: AudioStatus.playing);
-        await _engine.play();
-      } catch (e) {
-        state = state.copyWith(
-          status: AudioStatus.error,
-          errorMessage: e.toString(),
+        if (resolvedTimestamps.isEmpty &&
+            state.queueIndex >= 0 &&
+            state.queueIndex < hydrated.length) {
+          final hydratedTs = hydrated[state.queueIndex].timestamps;
+          if (hydratedTs != null && hydratedTs.isNotEmpty) {
+            resolvedTimestamps = hydratedTs;
+          }
+        }
+      }
+
+      if (resolvedTimestamps.isEmpty) {
+        resolvedTimestamps = await _loadTimestampsForSurah(
+          riwayahId: riwayahId,
+          reciterId: reciterId,
+          surahId: surahId,
         );
       }
-      return;
-    }
+      if (gen != _loadGeneration || !ref.mounted) return;
 
-    final urlResult = await repo.getAudioUrl(
-      riwayahId: riwayahId,
-      reciterId: reciterId,
-      surahId: surahId,
-    );
+      // Cache lazily loaded timestamps back onto the active queue entry.
+      if (resolvedTimestamps.isNotEmpty &&
+          state.queueIndex >= 0 &&
+          state.queueIndex < state.queue.length &&
+          (state.queue[state.queueIndex].timestamps == null ||
+              state.queue[state.queueIndex].timestamps!.isEmpty)) {
+        final updatedQueue = List<AudioQueueItem>.of(state.queue);
+        updatedQueue[state.queueIndex] = updatedQueue[state.queueIndex]
+            .copyWith(timestamps: resolvedTimestamps);
+        state = state.copyWith(queue: List.unmodifiable(updatedQueue));
+      }
 
-    switch (urlResult) {
-      case FailureResult(:final failure):
-        state = state.copyWith(
-          status: AudioStatus.error,
-          errorMessage: failure.message,
-        );
-        return;
-      case Success(:final data):
+      Duration? initialPosition;
+      int? initialAyah;
+      if (startPositionOverride != null) {
+        initialPosition = startPositionOverride;
+        initialAyah = startAyahOverride ?? startAyahNumber;
+      } else {
+        initialAyah = startAyahNumber;
+        if (initialAyah == null) {
+          final ordered = (allowedAyahs != null && allowedAyahs.isNotEmpty)
+              ? allowedAyahs
+                    .where(resolvedTimestamps.containsKey)
+                    .toList(growable: false)
+              : (resolvedTimestamps.keys.toList()..sort());
+          if (startAtLastAyah && ordered.isNotEmpty) {
+            initialAyah = ordered.last;
+          } else if (allowedAyahs != null && allowedAyahs.isNotEmpty) {
+            initialAyah = ordered.isNotEmpty
+                ? ordered.first
+                : allowedAyahs.first;
+          }
+        }
+        if (initialAyah != null) {
+          final ts = resolvedTimestamps[initialAyah];
+          if (ts != null) {
+            initialPosition = Duration(
+              milliseconds: (ts.startSeconds * 1000).round(),
+            );
+          }
+        }
+      }
+
+      final localPath = await ref
+          .read(audioCacheRepositoryProvider)
+          .getLocalFilePath(
+            riwayahId: riwayahId,
+            reciterId: reciterId,
+            surahId: surahId,
+          );
+      if (gen != _loadGeneration || !ref.mounted) return;
+
+      if (localPath != null) {
+        _acceptDurationEvents = true;
         state = state.copyWith(
           timestamps: resolvedTimestamps,
           activeAyahNumber: initialAyah,
           clearActiveAyah: initialAyah == null,
+          position: initialPosition ?? Duration.zero,
         );
-
         try {
-          await _engine.setUrl(data, initialPosition: initialPosition);
-          _isLocalFileSource = false;
-          _urlLoadedAt = DateTime.now();
+          await _engine.setFilePath(
+            localPath,
+            initialPosition: initialPosition,
+          );
+          if (gen != _loadGeneration || !ref.mounted) return;
+          _isLocalFileSource = true;
+          _urlLoadedAt = null;
           await _engine.setSpeed(state.speed);
-
-          if (preserveRatio > 0 && state.duration > Duration.zero) {
-            final targetMs = (state.duration.inMilliseconds * preserveRatio)
-                .round();
-            await _guardedSeek(Duration(milliseconds: targetMs));
+          await _applyPreservedRatio(preserveRatio);
+          if (gen != _loadGeneration || !ref.mounted) return;
+          _isLoadingSource = false;
+          if (autoPlay) {
+            state = state.copyWith(status: AudioStatus.playing);
+            await _engine.play();
+          } else {
+            state = state.copyWith(status: AudioStatus.paused);
           }
-
-          state = state.copyWith(status: AudioStatus.playing);
-          await _engine.play();
         } catch (e) {
+          if (gen != _loadGeneration || !ref.mounted) return;
           state = state.copyWith(
             status: AudioStatus.error,
             errorMessage: e.toString(),
           );
         }
+        return;
+      }
+
+      final urlResult = await ref
+          .read(quranRepositoryProvider)
+          .getAudioUrl(
+            riwayahId: riwayahId,
+            reciterId: reciterId,
+            surahId: surahId,
+          );
+      if (gen != _loadGeneration || !ref.mounted) return;
+
+      switch (urlResult) {
+        case FailureResult(:final failure):
+          state = state.copyWith(
+            status: AudioStatus.error,
+            errorMessage: failure.message,
+          );
+          return;
+        case Success(:final data):
+          _acceptDurationEvents = true;
+          state = state.copyWith(
+            timestamps: resolvedTimestamps,
+            activeAyahNumber: initialAyah,
+            clearActiveAyah: initialAyah == null,
+            position: initialPosition ?? Duration.zero,
+          );
+
+          try {
+            await _engine.setUrl(data, initialPosition: initialPosition);
+            if (gen != _loadGeneration || !ref.mounted) return;
+            _isLocalFileSource = false;
+            _urlLoadedAt = DateTime.now();
+            await _engine.setSpeed(state.speed);
+            await _applyPreservedRatio(preserveRatio);
+            if (gen != _loadGeneration || !ref.mounted) return;
+            _isLoadingSource = false;
+            if (autoPlay) {
+              state = state.copyWith(status: AudioStatus.playing);
+              await _engine.play();
+            } else {
+              state = state.copyWith(status: AudioStatus.paused);
+            }
+          } catch (e) {
+            if (gen != _loadGeneration || !ref.mounted) return;
+            state = state.copyWith(
+              status: AudioStatus.error,
+              errorMessage: e.toString(),
+            );
+          }
+      }
+    } finally {
+      if (gen == _loadGeneration) {
+        _isLoadingSource = false;
+        _acceptDurationEvents = true;
+      }
     }
+  }
+
+  Future<void> _applyPreservedRatio(double preserveRatio) async {
+    if (preserveRatio <= 0 || state.effectiveDuration <= Duration.zero) return;
+    final target = state.resolveSeekTargetForProgress(preserveRatio);
+    state = state.copyWith(
+      position: target.position,
+      activeAyahNumber: target.targetAyah ?? state.activeAyahNumber,
+    );
+    await _guardedSeek(target.position);
   }
 
   /// Convenience helper for playing a single ayah inside [SurahReaderScreen] or playlists.
@@ -545,6 +944,36 @@ class GlobalAudioController extends _$GlobalAudioController {
   }
 
   Future<void> _resumeOrRefresh() async {
+    if (state.hasWholePlaylistTimeline &&
+        !state.hasNextTrack &&
+        state.effectiveDuration > Duration.zero &&
+        state.effectivePosition.inMilliseconds >=
+            state.effectiveDuration.inMilliseconds - 100) {
+      await _advanceToQueueIndex(0);
+      return;
+    }
+
+    var resumePos = state.position;
+    var rewoundToRangeStart = false;
+    if (state.hasRestrictedRange) {
+      final startPos = state.rangeStartPosition!;
+      final endPos = state.rangeEndPosition!;
+      final posMs = state.position.inMilliseconds;
+      final startMs = startPos.inMilliseconds;
+      final endMs = endPos.inMilliseconds;
+      if (posMs < startMs - 50 || posMs >= endMs - 50) {
+        resumePos = startPos;
+        rewoundToRangeStart = true;
+        final ordered = state.orderedPlayableAyahs;
+        state = state.copyWith(
+          position: startPos,
+          activeAyahNumber: ordered.isNotEmpty
+              ? ordered.first
+              : state.activeAyahNumber,
+        );
+      }
+    }
+
     final loadedAt = _urlLoadedAt;
     final needsRefresh =
         !_isLocalFileSource &&
@@ -555,7 +984,6 @@ class GlobalAudioController extends _$GlobalAudioController {
         state.surahId != null &&
         state.riwayahId != null &&
         state.reciterId != null) {
-      final resumePos = state.position;
       state = state.copyWith(status: AudioStatus.loading, clearError: true);
       final urlResult = await ref
           .read(quranRepositoryProvider)
@@ -584,59 +1012,111 @@ class GlobalAudioController extends _$GlobalAudioController {
             return;
           }
       }
+    } else if (rewoundToRangeStart) {
+      await _guardedSeek(resumePos);
     }
 
     state = state.copyWith(status: AudioStatus.playing);
     await _engine.play();
   }
 
+  /// Seeks within the effective playback timeline (whole playlist or active track segment).
+  Future<void> seekToProgress(double ratio) async {
+    if (!state.hasTrack || state.effectiveDuration <= Duration.zero) return;
+    final target = state.resolveSeekTargetForProgress(ratio);
+    if (state.hasWholePlaylistTimeline &&
+        target.queueIndex != null &&
+        target.queueIndex != state.queueIndex) {
+      await _advanceToQueueIndex(
+        target.queueIndex!,
+        startPositionOverride: target.position,
+        startAyahOverride: target.targetAyah,
+        autoPlay: state.isPlaying,
+      );
+      return;
+    }
+    state = state.copyWith(
+      position: target.position,
+      activeAyahNumber: target.targetAyah ?? state.activeAyahNumber,
+    );
+    await _guardedSeek(target.position);
+  }
+
   Future<void> seek(Duration position) async {
     if (!state.hasTrack) return;
+    final minMs = state.hasRestrictedRange
+        ? state.rangeStartPosition!.inMilliseconds
+        : 0;
+    final maxMs = state.hasRestrictedRange
+        ? state.rangeEndPosition!.inMilliseconds
+        : (state.duration.inMilliseconds > 0
+              ? state.duration.inMilliseconds
+              : position.inMilliseconds);
+    final upperMs = maxMs >= minMs ? maxMs : minMs;
     final clamped = Duration(
-      milliseconds: position.inMilliseconds.clamp(
-        0,
-        state.duration.inMilliseconds > 0
-            ? state.duration.inMilliseconds
-            : position.inMilliseconds,
-      ),
+      milliseconds: position.inMilliseconds.clamp(minMs, upperMs),
     );
-    state = state.copyWith(position: clamped);
+    final ayahAtPos = state.ayahAtPosition(clamped);
+    state = state.copyWith(
+      position: clamped,
+      activeAyahNumber: ayahAtPos ?? state.activeAyahNumber,
+    );
     await _guardedSeek(clamped);
   }
 
   Future<void> seekToNextAyah() async {
     final ordered = state.orderedPlayableAyahs;
-    if (ordered.isEmpty) return;
-
     final current = state.activeAyahNumber;
     final idx = current == null ? -1 : ordered.indexOf(current);
-    if (idx + 1 >= ordered.length) return;
 
-    final nextAyah = ordered[idx + 1];
-    final ts = state.timestamps[nextAyah];
-    if (ts == null) return;
+    if (ordered.isNotEmpty && idx + 1 < ordered.length) {
+      final nextAyah = ordered[idx + 1];
+      final ts = state.timestamps[nextAyah];
+      if (ts == null) return;
+      final target = Duration(milliseconds: (ts.startSeconds * 1000).round());
+      state = state.copyWith(activeAyahNumber: nextAyah, position: target);
+      await _guardedSeek(target);
+      return;
+    }
 
-    state = state.copyWith(activeAyahNumber: nextAyah);
-    await _guardedSeek(
-      Duration(milliseconds: (ts.startSeconds * 1000).round()),
-    );
+    if (state.hasNextTrack) {
+      await _advanceToQueueIndex(state.queueIndex + 1);
+      return;
+    }
+
+    if (state.hasQueue && state.repeatMode == AudioRepeatMode.surah) {
+      await _advanceToQueueIndex(0);
+    }
   }
 
   Future<void> seekToPreviousAyah() async {
     final ordered = state.orderedPlayableAyahs;
-    if (ordered.isEmpty) return;
-
     final current = state.activeAyahNumber;
     final idx = current == null ? 0 : ordered.indexOf(current);
-    final prevIdx = idx > 0 ? idx - 1 : 0;
-    final prevAyah = ordered[prevIdx];
-    final ts = state.timestamps[prevAyah];
-    if (ts == null) return;
 
-    state = state.copyWith(activeAyahNumber: prevAyah);
-    await _guardedSeek(
-      Duration(milliseconds: (ts.startSeconds * 1000).round()),
-    );
+    if (ordered.isNotEmpty && idx > 0) {
+      final prevAyah = ordered[idx - 1];
+      final ts = state.timestamps[prevAyah];
+      if (ts == null) return;
+      final target = Duration(milliseconds: (ts.startSeconds * 1000).round());
+      state = state.copyWith(activeAyahNumber: prevAyah, position: target);
+      await _guardedSeek(target);
+      return;
+    }
+
+    if (state.hasPreviousTrack) {
+      await _advanceToQueueIndex(state.queueIndex - 1, startAtLastAyah: true);
+      return;
+    }
+
+    if (ordered.isNotEmpty) {
+      final firstAyah = ordered.first;
+      final ts = state.timestamps[firstAyah];
+      if (ts == null) return;
+      final target = Duration(milliseconds: (ts.startSeconds * 1000).round());
+      state = state.copyWith(activeAyahNumber: firstAyah, position: target);
+      await _guardedSeek(target);
+    }
   }
 
   Future<void> setSpeed(double speed) async {
@@ -669,6 +1149,9 @@ class GlobalAudioController extends _$GlobalAudioController {
   }
 
   Future<void> stopAndClear() async {
+    _loadGeneration++;
+    _isLoadingSource = false;
+    _acceptDurationEvents = true;
     await _engine.stop();
     _urlLoadedAt = null;
     _isLocalFileSource = false;

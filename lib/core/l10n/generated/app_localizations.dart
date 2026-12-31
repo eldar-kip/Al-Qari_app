@@ -119,6 +119,12 @@ abstract class AppLocalizations {
   /// **'Playlists'**
   String get navPlaylists;
 
+  /// No description provided for @navDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads'**
+  String get navDownloads;
+
   /// No description provided for @navProfile.
   ///
   /// In en, this message translates to:
@@ -340,6 +346,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Surah saved for offline listening!'**
   String get offlineDownloadComplete;
+
+  /// No description provided for @offlineDownloadPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Download playlist'**
+  String get offlineDownloadPlaylist;
+
+  /// No description provided for @offlinePlaylistDownloadComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist saved for offline listening!'**
+  String get offlinePlaylistDownloadComplete;
+
+  /// No description provided for @offlineModeBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get offlineModeBadge;
+
+  /// No description provided for @downloadsTabSurahs.
+  ///
+  /// In en, this message translates to:
+  /// **'Surahs'**
+  String get downloadsTabSurahs;
+
+  /// No description provided for @downloadsTabPlaylists.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlists'**
+  String get downloadsTabPlaylists;
+
+  /// No description provided for @downloadsSurahsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No downloaded surahs yet. Tap the download icon next to a surah.'**
+  String get downloadsSurahsEmpty;
+
+  /// No description provided for @downloadsPlaylistsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No downloaded playlists yet. Tap the download icon on a playlist card.'**
+  String get downloadsPlaylistsEmpty;
+
+  /// No description provided for @downloadsDeleteSurahTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove downloaded surah?'**
+  String get downloadsDeleteSurahTitle;
+
+  /// No description provided for @downloadsDeleteSurahBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Text, tafsir, and audio (if not used by other downloads) will be removed from this device.'**
+  String get downloadsDeleteSurahBody;
+
+  /// No description provided for @downloadsDeletePlaylistTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove downloaded playlist?'**
+  String get downloadsDeletePlaylistTitle;
+
+  /// No description provided for @downloadsDeletePlaylistBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The offline copy of this playlist will be removed from this device.'**
+  String get downloadsDeletePlaylistBody;
 
   /// No description provided for @loginTitle.
   ///
@@ -1156,6 +1228,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open'**
   String get playlistOpen;
+
+  /// No description provided for @playlistTitleCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Title copied: {title}'**
+  String playlistTitleCopied(String title);
 }
 
 class _AppLocalizationsDelegate

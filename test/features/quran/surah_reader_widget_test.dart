@@ -7,12 +7,16 @@ import 'package:al_qari_mobile/features/audio_player/domain/repositories/audio_c
 import 'package:al_qari_mobile/features/audio_player/presentation/providers/audio_player_provider.dart';
 import 'package:al_qari_mobile/features/auth/domain/entities/auth_session.dart';
 import 'package:al_qari_mobile/features/auth/presentation/providers/auth_providers.dart';
+import 'package:al_qari_mobile/features/downloads/domain/entities/offline_downloads.dart';
+import 'package:al_qari_mobile/features/downloads/domain/repositories/offline_downloads_repository.dart';
+import 'package:al_qari_mobile/features/downloads/presentation/providers/offline_downloads_provider.dart';
 import 'package:al_qari_mobile/features/playlists/domain/repositories/playlist_repository.dart';
 import 'package:al_qari_mobile/features/playlists/presentation/providers/playlist_providers.dart';
 import 'package:al_qari_mobile/features/quran/domain/entities/quran_entities.dart';
 import 'package:al_qari_mobile/features/quran/domain/repositories/quran_repository.dart';
 import 'package:al_qari_mobile/features/quran/presentation/providers/quran_providers.dart';
 import 'package:al_qari_mobile/features/quran/presentation/screens/surah_reader_screen.dart';
+import 'package:al_qari_mobile/features/quran/presentation/widgets/reader_settings_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -26,7 +30,20 @@ class _MockQuranRepository extends Mock implements QuranRepository {}
 
 class _MockAudioCacheRepository extends Mock implements AudioCacheRepository {}
 
+class _MockOfflineDownloadsRepository extends Mock
+    implements OfflineDownloadsRepository {}
+
 class _MockPlaylistRepository extends Mock implements PlaylistRepository {}
+
+_MockOfflineDownloadsRepository _emptyOfflineRepo() {
+  final mock = _MockOfflineDownloadsRepository();
+  when(() => mock.listDownloadedSurahs())
+      .thenAnswer((_) async => const <DownloadedSurahPack>[]);
+  when(() => mock.listDownloadedPlaylists())
+      .thenAnswer((_) async => const <DownloadedPlaylistPack>[]);
+  when(() => mock.getTotalBytes()).thenAnswer((_) async => 0);
+  return mock;
+}
 
 void main() {
   testWidgets(
@@ -36,6 +53,7 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       final repo = _MockQuranRepository();
       final audioCache = _MockAudioCacheRepository();
+      final offlineRepo = _emptyOfflineRepo();
       final fakeEngine = FakeAudioEngine();
       addTearDown(fakeEngine.dispose);
 
@@ -110,6 +128,7 @@ void main() {
             quranRepositoryProvider.overrideWithValue(repo),
             audioEngineProvider.overrideWithValue(fakeEngine),
             audioCacheRepositoryProvider.overrideWithValue(audioCache),
+            offlineDownloadsRepositoryProvider.overrideWithValue(offlineRepo),
           ],
           child: MaterialApp(
             theme: AppTheme.dark,
@@ -161,6 +180,7 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       final repo = _MockQuranRepository();
       final audioCache = _MockAudioCacheRepository();
+      final offlineRepo = _emptyOfflineRepo();
       final playlistRepo = _MockPlaylistRepository();
       final fakeEngine = FakeAudioEngine();
       addTearDown(fakeEngine.dispose);
@@ -227,9 +247,8 @@ void main() {
           ),
           GoRoute(
             path: AppRoutes.playlistDetail,
-            builder: (context, state) => Scaffold(
-              body: Text('PLAYLIST_${state.pathParameters['id']}'),
-            ),
+            builder: (context, state) =>
+                Scaffold(body: Text('PLAYLIST_${state.pathParameters['id']}')),
           ),
         ],
       );
@@ -241,6 +260,7 @@ void main() {
             quranRepositoryProvider.overrideWithValue(repo),
             audioEngineProvider.overrideWithValue(fakeEngine),
             audioCacheRepositoryProvider.overrideWithValue(audioCache),
+            offlineDownloadsRepositoryProvider.overrideWithValue(offlineRepo),
             playlistRepositoryProvider.overrideWithValue(playlistRepo),
             initialAuthSessionProvider.overrideWithValue(
               const AuthSession(token: 'jwt', userId: 'u-1'),
@@ -270,6 +290,37 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('PLAYLIST_quick-pl-77'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'ReaderSettingsSheet in offlineDisplayOnly mode hides riwayah, reciter, and tafsir dropdowns',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final prefs = await SharedPreferences.getInstance();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+          child: MaterialApp(
+            theme: AppTheme.dark,
+            locale: const Locale('ru'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: const Scaffold(
+              body: ReaderSettingsSheet(offlineDisplayOnly: true),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Размер арабского шрифта'), findsOneWidget);
+      expect(find.text('Показывать транскрипцию'), findsOneWidget);
+      expect(find.text('Показывать перевод'), findsOneWidget);
+      expect(find.text('Риваят'), findsNothing);
+      expect(find.text('Чтец'), findsNothing);
+      expect(find.text('Тафсир'), findsNothing);
     },
   );
 }

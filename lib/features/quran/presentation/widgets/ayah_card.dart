@@ -17,8 +17,9 @@ class AyahCard extends StatefulWidget {
     required this.showTranslation,
     required this.isSelected,
     required this.isPlaying,
-    required this.onToggleSelect,
     required this.onPlay,
+    this.isHighlighted = false,
+    this.onToggleSelect,
     this.onTapCard,
     super.key,
   });
@@ -31,7 +32,8 @@ class AyahCard extends StatefulWidget {
   final bool showTranslation;
   final bool isSelected;
   final bool isPlaying;
-  final VoidCallback onToggleSelect;
+  final bool isHighlighted;
+  final VoidCallback? onToggleSelect;
   final VoidCallback onPlay;
   final VoidCallback? onTapCard;
 
@@ -74,7 +76,8 @@ class _AyahCardState extends State<AyahCard> {
     final l10n = context.l10n;
     final colors = context.appColors;
     final primary = Theme.of(context).colorScheme.primary;
-    final highlighted = widget.isSelected || widget.isPlaying;
+    final highlighted =
+        widget.isSelected || widget.isPlaying || widget.isHighlighted;
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -124,18 +127,19 @@ class _AyahCardState extends State<AyahCard> {
                     ),
                   ),
                   const Spacer(),
-                  IconButton(
-                    tooltip: l10n.quranSelectedCount(widget.ayah.number),
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(
-                      widget.isSelected
-                          ? Icons.check_box_rounded
-                          : Icons.check_box_outline_blank_rounded,
-                      color: widget.isSelected ? primary : colors.textMuted,
-                      size: 20,
+                  if (widget.onToggleSelect != null)
+                    IconButton(
+                      tooltip: l10n.quranSelectedCount(widget.ayah.number),
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(
+                        widget.isSelected
+                            ? Icons.check_box_rounded
+                            : Icons.check_box_outline_blank_rounded,
+                        color: widget.isSelected ? primary : colors.textMuted,
+                        size: 20,
+                      ),
+                      onPressed: widget.onToggleSelect,
                     ),
-                    onPressed: widget.onToggleSelect,
-                  ),
                   IconButton(
                     tooltip: l10n.quranTafsir,
                     visualDensity: VisualDensity.compact,

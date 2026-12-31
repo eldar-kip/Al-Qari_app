@@ -20,11 +20,22 @@ class GlobalMiniPlayer extends ConsumerWidget {
     final primary = Theme.of(context).colorScheme.primary;
     final controller = ref.read(globalAudioControllerProvider.notifier);
 
+    final isWholePlaylist =
+        state.timelineScope == PlaylistTimelineScope.wholePlaylist &&
+        (state.playlistTitle?.isNotEmpty ?? false);
+    final titleText = isWholePlaylist ? state.playlistTitle! : state.surahName;
+    final trackLabel = state.hasQueue
+        ? '${state.surahName} (${state.queueIndex + 1}/${state.queue.length})'
+        : state.surahName;
     final subtitle = state.status == AudioStatus.error
         ? (state.errorMessage ?? l10n.playerAudioError)
-        : state.activeAyahNumber != null
-        ? '${l10n.playerAyahLabel(state.activeAyahNumber!)} • ${state.reciterName}'
-        : state.reciterName;
+        : isWholePlaylist
+        ? (state.activeAyahNumber != null
+              ? '$trackLabel • ${l10n.playerAyahLabel(state.activeAyahNumber!)} • ${state.reciterName}'
+              : '$trackLabel • ${state.reciterName}')
+        : (state.activeAyahNumber != null
+              ? '${l10n.playerAyahLabel(state.activeAyahNumber!)} • ${state.reciterName}'
+              : state.reciterName);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
@@ -83,7 +94,7 @@ class GlobalMiniPlayer extends ConsumerWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            state.surahName,
+                            titleText,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -108,7 +119,7 @@ class GlobalMiniPlayer extends ConsumerWidget {
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      formatPlaybackTime(state.position),
+                      formatPlaybackTime(state.effectivePosition),
                       style: TextStyle(
                         color: colors.textMuted,
                         fontSize: 11,

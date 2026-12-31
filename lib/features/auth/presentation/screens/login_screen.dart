@@ -4,6 +4,7 @@ import 'package:al_qari_mobile/core/theme/app_settings_provider.dart';
 import 'package:al_qari_mobile/core/theme/app_theme.dart';
 import 'package:al_qari_mobile/core/widgets/app_gradient_background.dart';
 import 'package:al_qari_mobile/features/auth/domain/auth_validators.dart';
+import 'package:al_qari_mobile/features/auth/domain/entities/auth_session.dart';
 import 'package:al_qari_mobile/features/auth/presentation/providers/auth_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -37,6 +38,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AuthSession?>(authSessionProvider, (previous, next) {
+      if (previous == null && next != null && context.mounted) {
+        final router = GoRouter.maybeOf(context);
+        router?.go(AppRoutes.home);
+      }
+    });
+
     final l10n = context.l10n;
     final colors = context.appColors;
     final state = ref.watch(magicLinkRequestControllerProvider);

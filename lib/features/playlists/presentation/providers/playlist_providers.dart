@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:al_qari_mobile/core/error/app_failure.dart';
 import 'package:al_qari_mobile/core/network/dio_client.dart';
 import 'package:al_qari_mobile/core/storage/cache_service.dart';
@@ -26,30 +28,140 @@ PlaylistRepository playlistRepository(Ref ref) {
   );
 }
 
-@riverpod
-Future<List<PlaylistEntity>> ownedPlaylists(Ref ref) async {
-  final session = ref.watch(authSessionProvider);
-  if (session == null) return const [];
-  final result = await ref
-      .watch(playlistRepositoryProvider)
-      .getOwnedPlaylists();
-  return switch (result) {
-    Success(:final data) => data,
-    FailureResult(:final failure) => throw failure,
-  };
+bool _hasPlaylistListChanged(
+  List<PlaylistEntity> current,
+  List<PlaylistEntity> next,
+) {
+  if (current.length != next.length) return true;
+  for (var i = 0; i < current.length; i++) {
+    final a = current[i];
+    final b = next[i];
+    if (a.id != b.id ||
+        a.title != b.title ||
+        a.data != b.data ||
+        a.isPublic != b.isPublic ||
+        a.updatedAt != b.updatedAt ||
+        a.role != b.role) {
+      return true;
+    }
+  }
+  return false;
 }
 
+/// Cache-first owned playlists list with background server sync when changes occur.
 @riverpod
-Future<List<PlaylistEntity>> sharedPlaylists(Ref ref) async {
-  final session = ref.watch(authSessionProvider);
-  if (session == null) return const [];
-  final result = await ref
-      .watch(playlistRepositoryProvider)
-      .getSharedPlaylists();
-  return switch (result) {
-    Success(:final data) => data,
-    FailureResult(:final failure) => throw failure,
-  };
+class OwnedPlaylists extends _$OwnedPlaylists {
+  @override
+  Future<List<PlaylistEntity>> build() async {
+    final session = ref.watch(authSessionProvider);
+    if (session == null) return const [];
+
+    final repo = ref.watch(playlistRepositoryProvider);
+    final cached = await repo.getCachedOwnedPlaylists(session.userId);
+    if (cached != null) {
+      unawaited(_syncInBackground(session.userId, cached));
+      return cached;
+    }
+
+    final result = await repo.getOwnedPlaylists(cacheUserId: session.userId);
+    return switch (result) {
+      Success(:final data) => data,
+      FailureResult(:final failure) => throw failure,
+    };
+  }
+
+  Future<void> _syncInBackground(
+    String userId,
+    List<PlaylistEntity> cached,
+  ) async {
+    final result = await ref
+        .read(playlistRepositoryProvider)
+        .getOwnedPlaylists(cacheUserId: userId);
+    if (!ref.mounted) return;
+    if (result case Success(:final data)) {
+      if (_hasPlaylistListChanged(cached, data)) {
+        state = AsyncData(data);
+      }
+    }
+  }
+
+  Future<void> refresh() async {
+    final session = ref.read(authSessionProvider);
+    if (session == null) {
+      state = const AsyncData([]);
+      return;
+    }
+    final result = await ref
+        .read(playlistRepositoryProvider)
+        .getOwnedPlaylists(cacheUserId: session.userId);
+    if (!ref.mounted) return;
+    switch (result) {
+      case Success(:final data):
+        state = AsyncData(data);
+      case FailureResult(:final failure):
+        if (!state.hasValue) {
+          state = AsyncError(failure, StackTrace.current);
+        }
+    }
+  }
+}
+
+/// Cache-first shared playlists list with background server sync when changes occur.
+@riverpod
+class SharedPlaylists extends _$SharedPlaylists {
+  @override
+  Future<List<PlaylistEntity>> build() async {
+    final session = ref.watch(authSessionProvider);
+    if (session == null) return const [];
+
+    final repo = ref.watch(playlistRepositoryProvider);
+    final cached = await repo.getCachedSharedPlaylists(session.userId);
+    if (cached != null) {
+      unawaited(_syncInBackground(session.userId, cached));
+      return cached;
+    }
+
+    final result = await repo.getSharedPlaylists(cacheUserId: session.userId);
+    return switch (result) {
+      Success(:final data) => data,
+      FailureResult(:final failure) => throw failure,
+    };
+  }
+
+  Future<void> _syncInBackground(
+    String userId,
+    List<PlaylistEntity> cached,
+  ) async {
+    final result = await ref
+        .read(playlistRepositoryProvider)
+        .getSharedPlaylists(cacheUserId: userId);
+    if (!ref.mounted) return;
+    if (result case Success(:final data)) {
+      if (_hasPlaylistListChanged(cached, data)) {
+        state = AsyncData(data);
+      }
+    }
+  }
+
+  Future<void> refresh() async {
+    final session = ref.read(authSessionProvider);
+    if (session == null) {
+      state = const AsyncData([]);
+      return;
+    }
+    final result = await ref
+        .read(playlistRepositoryProvider)
+        .getSharedPlaylists(cacheUserId: session.userId);
+    if (!ref.mounted) return;
+    switch (result) {
+      case Success(:final data):
+        state = AsyncData(data);
+      case FailureResult(:final failure):
+        if (!state.hasValue) {
+          state = AsyncError(failure, StackTrace.current);
+        }
+    }
+  }
 }
 
 @riverpod

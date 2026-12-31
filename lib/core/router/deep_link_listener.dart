@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:al_qari_mobile/core/router/app_router.dart';
 import 'package:al_qari_mobile/core/router/deep_link_parser.dart';
+import 'package:al_qari_mobile/features/auth/presentation/providers/auth_providers.dart';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -25,7 +26,8 @@ class DeepLinkListener extends ConsumerStatefulWidget {
   ConsumerState<DeepLinkListener> createState() => _DeepLinkListenerState();
 }
 
-class _DeepLinkListenerState extends ConsumerState<DeepLinkListener> {
+class _DeepLinkListenerState extends ConsumerState<DeepLinkListener>
+    with WidgetsBindingObserver {
   static const Duration _dedupWindow = Duration(seconds: 3);
 
   StreamSubscription<Uri>? _subscription;
@@ -35,7 +37,15 @@ class _DeepLinkListenerState extends ConsumerState<DeepLinkListener> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_initLinks());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(ref.read(authSessionProvider.notifier).syncFromStorage());
+    }
   }
 
   Future<void> _initLinks() async {
@@ -78,10 +88,12 @@ class _DeepLinkListenerState extends ConsumerState<DeepLinkListener> {
       if (!mounted) return;
       ref.read(goRouterProvider).go(target);
     });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(_subscription?.cancel());
     super.dispose();
   }

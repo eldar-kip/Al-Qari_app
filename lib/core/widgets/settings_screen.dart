@@ -4,6 +4,7 @@ import 'package:al_qari_mobile/core/theme/app_settings_provider.dart';
 import 'package:al_qari_mobile/core/theme/app_theme.dart';
 import 'package:al_qari_mobile/core/widgets/app_gradient_background.dart';
 import 'package:al_qari_mobile/features/audio_player/presentation/providers/audio_player_provider.dart';
+import 'package:al_qari_mobile/features/downloads/presentation/providers/offline_downloads_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,13 +26,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _loadAudioSize() async {
-    final bytes = await ref.read(audioCacheRepositoryProvider).getTotalBytes();
+    final bytes = await ref
+        .read(offlineDownloadsControllerProvider.notifier)
+        .getTotalBytes();
     if (mounted) {
       setState(() => _audioCacheBytes = bytes);
     }
   }
 
   Future<void> _clearAudioCache() async {
+    await ref.read(offlineDownloadsControllerProvider.notifier).clearAll();
     await ref.read(audioDownloadsControllerProvider.notifier).clearAll();
     await _loadAudioSize();
     if (!mounted) return;

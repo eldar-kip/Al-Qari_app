@@ -12,6 +12,11 @@ class PlaylistCard extends StatelessWidget {
     this.onEdit,
     this.onShare,
     this.onDelete,
+    this.isDownloaded = false,
+    this.downloadProgress,
+    this.onDownload,
+    this.onCancelDownload,
+    this.onDeleteDownload,
     super.key,
   });
 
@@ -21,6 +26,11 @@ class PlaylistCard extends StatelessWidget {
   final VoidCallback? onEdit;
   final VoidCallback? onShare;
   final VoidCallback? onDelete;
+  final bool isDownloaded;
+  final double? downloadProgress;
+  final VoidCallback? onDownload;
+  final VoidCallback? onCancelDownload;
+  final VoidCallback? onDeleteDownload;
 
   String _badgeLabel(BuildContext context) {
     final l10n = context.l10n;
@@ -101,6 +111,50 @@ class PlaylistCard extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (downloadProgress != null)
+                    IconButton(
+                      tooltip: l10n.commonCancel,
+                      visualDensity: VisualDensity.compact,
+                      onPressed: onCancelDownload,
+                      icon: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              value: downloadProgress! > 0
+                                  ? downloadProgress
+                                  : null,
+                              strokeWidth: 2.2,
+                            ),
+                          ),
+                          const Icon(Icons.close_rounded, size: 11),
+                        ],
+                      ),
+                    )
+                  else if (isDownloaded)
+                    IconButton(
+                      tooltip: l10n.downloadsDeletePlaylistTitle,
+                      visualDensity: VisualDensity.compact,
+                      onPressed: onDeleteDownload,
+                      icon: Icon(
+                        Icons.check_circle_rounded,
+                        size: 20,
+                        color: colors.accentGreen,
+                      ),
+                    )
+                  else if (onDownload != null)
+                    IconButton(
+                      tooltip: l10n.offlineDownloadPlaylist,
+                      visualDensity: VisualDensity.compact,
+                      onPressed: onDownload,
+                      icon: Icon(
+                        Icons.download_outlined,
+                        size: 20,
+                        color: colors.textMuted,
+                      ),
+                    ),
                   if (role != null && role.canEdit && onEdit != null)
                     IconButton(
                       tooltip: l10n.commonEdit,
@@ -112,7 +166,7 @@ class PlaylistCard extends StatelessWidget {
                         color: colors.textMuted,
                       ),
                     ),
-                  if (role == PlaylistRole.owner && onShare != null)
+                  if (onShare != null)
                     IconButton(
                       tooltip: l10n.commonShare,
                       visualDensity: VisualDensity.compact,

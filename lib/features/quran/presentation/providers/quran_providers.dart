@@ -201,13 +201,14 @@ Future<UnifiedSurah> unifiedSurah(Ref ref, int surahId) async {
 }
 
 /// Persists and exposes the user's last reading position across sessions.
+/// Returns `null` on fresh launch before the user has opened any surah.
 @Riverpod(keepAlive: true)
 class LastReadNotifier extends _$LastReadNotifier {
   @override
-  LastReadProgress build() {
+  LastReadProgress? build() {
     final prefs = ref.watch(sharedPreferencesProvider);
     final raw = prefs.getString(_keyLastRead);
-    if (raw == null || raw.isEmpty) return LastReadProgress.defaultProgress;
+    if (raw == null || raw.isEmpty) return null;
     try {
       final map = jsonDecode(raw);
       if (map is Map<String, Object?>) {
@@ -226,13 +227,15 @@ class LastReadNotifier extends _$LastReadNotifier {
     } catch (_) {
       // Ignore malformed stored state.
     }
-    return LastReadProgress.defaultProgress;
+    return null;
   }
 
   Future<void> save(LastReadProgress progress) async {
-    if (state.surahId == progress.surahId &&
-        state.verseNumber == progress.verseNumber &&
-        state.surahName == progress.surahName) {
+    final current = state;
+    if (current != null &&
+        current.surahId == progress.surahId &&
+        current.verseNumber == progress.verseNumber &&
+        current.surahName == progress.surahName) {
       return;
     }
     state = progress;

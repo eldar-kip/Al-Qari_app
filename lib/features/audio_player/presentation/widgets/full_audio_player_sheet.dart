@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:al_qari_mobile/core/l10n/l10n_extension.dart';
 import 'package:al_qari_mobile/core/theme/app_theme.dart';
 import 'package:al_qari_mobile/features/audio_player/domain/entities/audio_player_state.dart';
@@ -6,7 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Expanded modal BottomSheet audio player with scrubber, ayah stepping, speed, and Hifz repeat.
-class FullAudioPlayerSheet extends ConsumerWidget {
+class FullAudioPlayerSheet extends ConsumerStatefulWidget {
   const FullAudioPlayerSheet({super.key});
 
   static const List<double> _speeds = [0.75, 1.0, 1.25, 1.5];
@@ -22,14 +24,48 @@ class FullAudioPlayerSheet extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<FullAudioPlayerSheet> createState() =>
+      _FullAudioPlayerSheetState();
+}
+
+class _FullAudioPlayerSheetState extends ConsumerState<FullAudioPlayerSheet> {
+  double? _dragProgress;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colors = context.appColors;
     final primary = Theme.of(context).colorScheme.primary;
     final state = ref.watch(globalAudioControllerProvider);
     final controller = ref.read(globalAudioControllerProvider.notifier);
 
+    final canScrub = state.effectiveDuration.inMilliseconds > 0;
+    final displayProgress = canScrub
+        ? (_dragProgress ?? state.progress).clamp(0.0, 1.0)
+        : 0.0;
+    final displayPosition = canScrub && _dragProgress != null
+        ? Duration(
+            milliseconds:
+                (state.effectiveDuration.inMilliseconds * displayProgress)
+                    .round(),
+          )
+        : state.effectivePosition;
+
     final hasTimestamps = state.orderedPlayableAyahs.isNotEmpty;
+    final isWholePlaylist =
+        state.timelineScope == PlaylistTimelineScope.wholePlaylist &&
+        (state.playlistTitle?.isNotEmpty ?? false);
+    final titleText = isWholePlaylist ? state.playlistTitle! : state.surahName;
+    final trackLabel = state.hasQueue
+        ? '${state.surahName} (${state.queueIndex + 1}/${state.queue.length})'
+        : state.surahName;
+    final subtitleText = isWholePlaylist
+        ? (state.activeAyahNumber != null
+              ? '$trackLabel • ${l10n.playerAyahLabel(state.activeAyahNumber!)} • ${state.reciterName}'
+              : '$trackLabel • ${state.reciterName}')
+        : (state.activeAyahNumber != null
+              ? '${l10n.playerAyahLabel(state.activeAyahNumber!)} • ${state.reciterName}'
+              : state.reciterName);
     final repeatInfo = switch (state.repeatMode) {
       AudioRepeatMode.none => (
         Icons.repeat_rounded,
@@ -71,7 +107,7 @@ class FullAudioPlayerSheet extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      state.surahName,
+                      titleText,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
@@ -81,9 +117,7 @@ class FullAudioPlayerSheet extends ConsumerWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      state.activeAyahNumber != null
-                          ? '${l10n.playerAyahLabel(state.activeAyahNumber!)} • ${state.reciterName}'
-                          : state.reciterName,
+                      subtitleText,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: colors.textMuted, fontSize: 13),
@@ -110,11 +144,14 @@ class FullAudioPlayerSheet extends ConsumerWidget {
           ],
           const SizedBox(height: 20),
           Slider(
-            value: state.progress,
-            onChanged: state.duration.inMilliseconds > 0
+            value: displayProgress,
+            onChanged: canScrub
+                ? (ratio) => setState(() => _dragProgress = ratio)
+                : null,
+            onChangeEnd: canScrub
                 ? (ratio) {
-                    final ms = (state.duration.inMilliseconds * ratio).round();
-                    controller.seek(Duration(milliseconds: ms));
+                    setState(() => _dragProgress = null);
+                    unawaited(controller.seekToProgress(ratio));
                   }
                 : null,
           ),
@@ -124,11 +161,11 @@ class FullAudioPlayerSheet extends ConsumerWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  formatPlaybackTime(state.position),
+                  formatPlaybackTime(displayPosition),
                   style: TextStyle(color: colors.textMuted, fontSize: 12),
                 ),
                 Text(
-                  formatPlaybackTime(state.duration),
+                  formatPlaybackTime(state.effectiveDuration),
                   style: TextStyle(color: colors.textMuted, fontSize: 12),
                 ),
               ],
@@ -149,7 +186,9 @@ class FullAudioPlayerSheet extends ConsumerWidget {
               IconButton(
                 tooltip: l10n.playerPreviousAyah,
                 iconSize: 32,
-                onPressed: hasTimestamps ? controller.seekToPreviousAyah : null,
+                onPressed: (hasTimestamps || state.hasPreviousTrack)
+                    ? controller.seekToPreviousAyah
+                    : null,
                 icon: const Icon(Icons.skip_previous_rounded),
               ),
               SizedBox(
@@ -180,13 +219,15 @@ class FullAudioPlayerSheet extends ConsumerWidget {
               IconButton(
                 tooltip: l10n.playerNextAyah,
                 iconSize: 32,
-                onPressed: hasTimestamps ? controller.seekToNextAyah : null,
+                onPressed: (hasTimestamps || state.hasNextTrack)
+                    ? controller.seekToNextAyah
+                    : null,
                 icon: const Icon(Icons.skip_next_rounded),
               ),
               PopupMenuButton<double>(
                 tooltip: l10n.playerSpeed,
                 onSelected: controller.setSpeed,
-                itemBuilder: (_) => _speeds
+                itemBuilder: (_) => FullAudioPlayerSheet._speeds
                     .map(
                       (s) =>
                           PopupMenuItem<double>(value: s, child: Text('${s}x')),

@@ -19,9 +19,17 @@ abstract interface class PlaylistRepository {
     int limit = 20,
   });
 
-  Future<Result<List<PlaylistEntity>>> getOwnedPlaylists();
+  Future<List<PlaylistEntity>?> getCachedOwnedPlaylists(String userId);
 
-  Future<Result<List<PlaylistEntity>>> getSharedPlaylists();
+  Future<List<PlaylistEntity>?> getCachedSharedPlaylists(String userId);
+
+  Future<Result<List<PlaylistEntity>>> getOwnedPlaylists({String? cacheUserId});
+
+  Future<Result<List<PlaylistEntity>>> getSharedPlaylists({
+    String? cacheUserId,
+  });
+
+  Future<void> clearUserPlaylistCaches(String userId);
 
   Future<Result<PlaylistEntity>> getPlaylist(
     String playlistId, {

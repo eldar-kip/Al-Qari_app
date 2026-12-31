@@ -22,6 +22,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navPlaylists => 'Playlists';
 
   @override
+  String get navDownloads => 'Downloads';
+
+  @override
   String get navProfile => 'Profile';
 
   @override
@@ -134,6 +137,44 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get offlineDownloadComplete => 'Surah saved for offline listening!';
+
+  @override
+  String get offlineDownloadPlaylist => 'Download playlist';
+
+  @override
+  String get offlinePlaylistDownloadComplete =>
+      'Playlist saved for offline listening!';
+
+  @override
+  String get offlineModeBadge => 'Offline';
+
+  @override
+  String get downloadsTabSurahs => 'Surahs';
+
+  @override
+  String get downloadsTabPlaylists => 'Playlists';
+
+  @override
+  String get downloadsSurahsEmpty =>
+      'No downloaded surahs yet. Tap the download icon next to a surah.';
+
+  @override
+  String get downloadsPlaylistsEmpty =>
+      'No downloaded playlists yet. Tap the download icon on a playlist card.';
+
+  @override
+  String get downloadsDeleteSurahTitle => 'Remove downloaded surah?';
+
+  @override
+  String get downloadsDeleteSurahBody =>
+      'Text, tafsir, and audio (if not used by other downloads) will be removed from this device.';
+
+  @override
+  String get downloadsDeletePlaylistTitle => 'Remove downloaded playlist?';
+
+  @override
+  String get downloadsDeletePlaylistBody =>
+      'The offline copy of this playlist will be removed from this device.';
 
   @override
   String get loginTitle => 'Sign in to Al-Qari';
@@ -570,4 +611,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playlistOpen => 'Open';
+
+  @override
+  String playlistTitleCopied(String title) {
+    return 'Title copied: $title';
+  }
 }

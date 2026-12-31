@@ -5,11 +5,12 @@ import 'package:al_qari_mobile/core/l10n/l10n_extension.dart';
 import 'package:al_qari_mobile/core/router/app_routes.dart';
 import 'package:al_qari_mobile/core/theme/app_theme.dart';
 import 'package:al_qari_mobile/features/auth/presentation/providers/auth_providers.dart';
+import 'package:al_qari_mobile/features/downloads/presentation/providers/offline_downloads_provider.dart';
 import 'package:al_qari_mobile/features/playlists/domain/entities/playlist_entities.dart';
 import 'package:al_qari_mobile/features/playlists/domain/playlist_dsl_codec.dart';
 import 'package:al_qari_mobile/features/playlists/presentation/providers/playlist_providers.dart';
 import 'package:al_qari_mobile/features/playlists/presentation/widgets/playlist_card.dart';
-import 'package:al_qari_mobile/features/playlists/presentation/widgets/share_playlist_dialog.dart';
+import 'package:al_qari_mobile/features/playlists/presentation/widgets/playlist_share_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -88,6 +89,52 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen>
     setState(() => _searchQuery = trimmed);
   }
 
+  Future<void> _downloadPlaylist(PlaylistEntity playlist) async {
+    final l10n = context.l10n;
+    final res = await ref
+        .read(offlineDownloadsControllerProvider.notifier)
+        .downloadPlaylist(playlist);
+    if (!mounted) return;
+    switch (res) {
+      case Success():
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.offlinePlaylistDownloadComplete)),
+        );
+      case FailureResult(:final failure):
+        if (failure.message == 'Cancelled') return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(failure.toLocalizedMessage(l10n))),
+        );
+    }
+  }
+
+  Future<void> _confirmDeleteDownload(String playlistId) async {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.downloadsDeletePlaylistTitle),
+        content: Text(l10n.downloadsDeletePlaylistBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.commonCancel),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: colors.accentRed),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l10n.commonDelete),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await ref
+        .read(offlineDownloadsControllerProvider.notifier)
+        .deletePlaylistPack(playlistId);
+  }
+
   Future<void> _confirmDelete(PlaylistEntity playlist) async {
     final l10n = context.l10n;
     final colors = context.appColors;
@@ -125,6 +172,7 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen>
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final session = ref.watch(authSessionProvider);
+    final offlineState = ref.watch(offlineDownloadsControllerProvider);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -153,9 +201,9 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen>
             child: TabBarView(
               controller: _tabController,
               children: [
-                _buildOwnedTab(context, session != null),
-                _buildSharedTab(context, session != null),
-                _buildDiscoverTab(context),
+                _buildOwnedTab(context, session != null, offlineState),
+                _buildSharedTab(context, session?.userId, offlineState),
+                _buildDiscoverTab(context, session?.userId, offlineState),
               ],
             ),
           ),
@@ -164,7 +212,11 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen>
     );
   }
 
-  Widget _buildOwnedTab(BuildContext context, bool isSignedIn) {
+  Widget _buildOwnedTab(
+    BuildContext context,
+    bool isSignedIn,
+    OfflineDownloadsState offlineState,
+  ) {
     final l10n = context.l10n;
     if (!isSignedIn) return const _PlaylistGuestCard();
 
@@ -172,50 +224,71 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen>
     return _PlaylistAsyncList(
       asyncValue: ownedAsync,
       emptyText: l10n.playlistOwnedEmpty,
-      onRefresh: () async {
-        ref.invalidate(ownedPlaylistsProvider);
-        await ref.read(ownedPlaylistsProvider.future);
-      },
+      onRefresh: () => ref.read(ownedPlaylistsProvider.notifier).refresh(),
       itemBuilder: (playlist) => PlaylistCard(
         key: ValueKey('owned_${playlist.id}'),
         playlist: playlist,
         effectiveRole: PlaylistRole.owner,
+        isDownloaded: offlineState.isPlaylistDownloaded(playlist.id),
+        downloadProgress: offlineState.playlistProgress(playlist.id),
+        onDownload: () => unawaited(_downloadPlaylist(playlist)),
+        onCancelDownload: () => ref
+            .read(offlineDownloadsControllerProvider.notifier)
+            .cancelPlaylistDownload(playlist.id),
+        onDeleteDownload: () => unawaited(_confirmDeleteDownload(playlist.id)),
         onTap: () => context.push('/playlists/${playlist.id}'),
         onEdit: () => context.push('/playlists/${playlist.id}/edit'),
-        onShare: () => SharePlaylistDialog.show(
-          context,
-          playlistId: playlist.id,
-          playlistTitle: playlist.title,
+        onShare: () => unawaited(
+          sharePlaylistAction(context, playlist: playlist, isOwner: true),
         ),
         onDelete: () => _confirmDelete(playlist),
       ),
     );
   }
 
-  Widget _buildSharedTab(BuildContext context, bool isSignedIn) {
+  Widget _buildSharedTab(
+    BuildContext context,
+    String? currentUserId,
+    OfflineDownloadsState offlineState,
+  ) {
     final l10n = context.l10n;
-    if (!isSignedIn) return const _PlaylistGuestCard();
+    if (currentUserId == null) return const _PlaylistGuestCard();
 
     final sharedAsync = ref.watch(sharedPlaylistsProvider);
     return _PlaylistAsyncList(
       asyncValue: sharedAsync,
       emptyText: l10n.playlistSharedEmpty,
-      onRefresh: () async {
-        ref.invalidate(sharedPlaylistsProvider);
-        await ref.read(sharedPlaylistsProvider.future);
+      onRefresh: () => ref.read(sharedPlaylistsProvider.notifier).refresh(),
+      itemBuilder: (playlist) {
+        final isOwner = playlist.owner?.id == currentUserId;
+        return PlaylistCard(
+          key: ValueKey('shared_${playlist.id}'),
+          playlist: playlist,
+          isDownloaded: offlineState.isPlaylistDownloaded(playlist.id),
+          downloadProgress: offlineState.playlistProgress(playlist.id),
+          onDownload: () => unawaited(_downloadPlaylist(playlist)),
+          onCancelDownload: () => ref
+              .read(offlineDownloadsControllerProvider.notifier)
+              .cancelPlaylistDownload(playlist.id),
+          onDeleteDownload: () =>
+              unawaited(_confirmDeleteDownload(playlist.id)),
+          onTap: () => context.push('/playlists/${playlist.id}'),
+          onEdit: playlist.role?.canEdit ?? false
+              ? () => context.push('/playlists/${playlist.id}/edit')
+              : null,
+          onShare: () => unawaited(
+            sharePlaylistAction(context, playlist: playlist, isOwner: isOwner),
+          ),
+        );
       },
-      itemBuilder: (playlist) => PlaylistCard(
-        key: ValueKey('shared_${playlist.id}'),
-        playlist: playlist,
-        onTap: () => context.push('/playlists/${playlist.id}'),
-        onEdit: playlist.role?.canEdit ?? false
-            ? () => context.push('/playlists/${playlist.id}/edit')
-            : null,
-      ),
     );
   }
 
-  Widget _buildDiscoverTab(BuildContext context) {
+  Widget _buildDiscoverTab(
+    BuildContext context,
+    String? currentUserId,
+    OfflineDownloadsState offlineState,
+  ) {
     final l10n = context.l10n;
     final colors = context.appColors;
     final publicAsync = ref.watch(publicPlaylistsProvider(query: _searchQuery));
@@ -274,11 +347,30 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen>
                 publicPlaylistsProvider(query: _searchQuery).future,
               );
             },
-            itemBuilder: (playlist) => PlaylistCard(
-              key: ValueKey('pub_${playlist.id}'),
-              playlist: playlist,
-              onTap: () => context.push('/playlists/${playlist.id}'),
-            ),
+            itemBuilder: (playlist) {
+              final isOwner =
+                  currentUserId != null && playlist.owner?.id == currentUserId;
+              return PlaylistCard(
+                key: ValueKey('pub_${playlist.id}'),
+                playlist: playlist,
+                isDownloaded: offlineState.isPlaylistDownloaded(playlist.id),
+                downloadProgress: offlineState.playlistProgress(playlist.id),
+                onDownload: () => unawaited(_downloadPlaylist(playlist)),
+                onCancelDownload: () => ref
+                    .read(offlineDownloadsControllerProvider.notifier)
+                    .cancelPlaylistDownload(playlist.id),
+                onDeleteDownload: () =>
+                    unawaited(_confirmDeleteDownload(playlist.id)),
+                onTap: () => context.push('/playlists/${playlist.id}'),
+                onShare: () => unawaited(
+                  sharePlaylistAction(
+                    context,
+                    playlist: playlist,
+                    isOwner: isOwner,
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ],

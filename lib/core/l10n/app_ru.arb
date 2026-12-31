@@ -4,6 +4,7 @@
   "navHome": "Главная",
   "navQuran": "Коран",
   "navPlaylists": "Плейлисты",
+  "navDownloads": "Скачанное",
   "navProfile": "Профиль",
   "navLogin": "Войти",
   "commonBack": "Назад",
@@ -41,6 +42,17 @@
   "offlineDeleteAudio": "Удалить скачанное аудио",
   "offlineDownloading": "Загрузка аудио...",
   "offlineDownloadComplete": "Сура сохранена для офлайн-прослушивания!",
+  "offlineDownloadPlaylist": "Скачать плейлист",
+  "offlinePlaylistDownloadComplete": "Плейлист сохранён для офлайн-прослушивания!",
+  "offlineModeBadge": "Офлайн",
+  "downloadsTabSurahs": "Суры",
+  "downloadsTabPlaylists": "Плейлисты",
+  "downloadsSurahsEmpty": "Скачанных сур пока нет. Нажмите значок загрузки рядом с сурой.",
+  "downloadsPlaylistsEmpty": "Скачанных плейлистов пока нет. Нажмите значок загрузки на карточке плейлиста.",
+  "downloadsDeleteSurahTitle": "Удалить скачанную суру?",
+  "downloadsDeleteSurahBody": "Текст, тафсир и аудио (если не используются в других загрузках) будут удалены с устройства.",
+  "downloadsDeletePlaylistTitle": "Удалить скачанный плейлист?",
+  "downloadsDeletePlaylistBody": "Офлайн-копия плейлиста будет удалена с устройства.",
   "loginTitle": "Вход в Al-Qari",
   "loginSubtitle": "Введите свой email — мы отправим волшебную ссылку для входа без пароля.",
   "loginEmailLabel": "Email адрес",
@@ -176,5 +188,6 @@
   "playlistNeedTrack": "Добавьте хотя бы один трек перед сохранением.",
   "playlistQuickSaveTitle": "Сохранить аяты в плейлист",
   "playlistQuickSaveSuccess": "Плейлист сохранён!",
-  "playlistOpen": "Открыть"
+  "playlistOpen": "Открыть",
+  "playlistTitleCopied": "Название скопировано: {title}"
 }

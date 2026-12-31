@@ -1,5 +1,6 @@
 import 'package:al_qari_mobile/core/error/app_failure.dart';
 import 'package:al_qari_mobile/core/network/dio_client.dart';
+import 'package:al_qari_mobile/core/storage/cache_service.dart';
 import 'package:al_qari_mobile/core/storage/secure_token_storage.dart';
 import 'package:al_qari_mobile/features/auth/data/datasources/auth_remote_datasource.dart';
 import 'package:al_qari_mobile/features/auth/data/repositories/auth_repository_impl.dart';
@@ -35,12 +36,46 @@ class AuthSessionNotifier extends _$AuthSessionNotifier {
   }
 
   Future<Result<MagicLinkVerifyResult>> verifyMagicLink(String token) async {
+    final previousUserId = state?.userId;
     final repo = ref.read(authRepositoryProvider);
     final result = await repo.verifyMagicLink(token);
     if (result case Success(:final data)) {
       state = AuthSession(token: data.accessToken, userId: data.userId);
+      if (previousUserId != null && previousUserId != data.userId) {
+        final cache = ref.read(cacheServiceProvider);
+        await Future.wait([
+          cache.delete('playlists_owned_$previousUserId'),
+          cache.delete('playlists_shared_$previousUserId'),
+        ]);
+      }
     }
     return result;
+  }
+
+  /// Syncs an authenticated session saved by another launch/instance into memory.
+  Future<void> syncFromStorage() async {
+    StoredSession? stored;
+    try {
+      stored = await ref.read(tokenStorageProvider).readSession();
+    } catch (_) {
+      return;
+    }
+    if (!ref.mounted || stored == null) return;
+
+    final storedRole = UserRole.fromString(stored.role);
+    final current = state;
+    if (current != null &&
+        current.token == stored.token &&
+        current.userId == stored.userId &&
+        current.role == storedRole) {
+      return;
+    }
+
+    state = AuthSession(
+      token: stored.token,
+      userId: stored.userId,
+      role: storedRole,
+    );
   }
 
   Future<void> syncRole(UserRole role) async {
@@ -51,7 +86,15 @@ class AuthSessionNotifier extends _$AuthSessionNotifier {
   }
 
   Future<void> signOut() async {
+    final previousUserId = state?.userId;
     await ref.read(authRepositoryProvider).clearSession();
+    if (previousUserId != null) {
+      final cache = ref.read(cacheServiceProvider);
+      await Future.wait([
+        cache.delete('playlists_owned_$previousUserId'),
+        cache.delete('playlists_shared_$previousUserId'),
+      ]);
+    }
     state = null;
   }
 

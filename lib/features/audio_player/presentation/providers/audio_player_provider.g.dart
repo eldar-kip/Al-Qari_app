@@ -135,7 +135,7 @@ final class AudioDownloadsControllerProvider
 }
 
 String _$audioDownloadsControllerHash() =>
-    r'45a8a46787ab005bf90aa5cab43f6e0794452fa6';
+    r'84a85b303fa1622b7a7dd147ac6f5f1e21df69f4';
 
 /// Coordinates offline surah MP3 downloads, deletions, and cache inspection.
 

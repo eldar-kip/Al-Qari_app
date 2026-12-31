@@ -13,11 +13,14 @@ final class PlaylistRepositoryImpl implements PlaylistRepository {
   });
 
   static const Duration _detailCacheTtl = Duration(minutes: 5);
+  static const Duration _listCacheTtl = Duration(days: 7);
 
   final PlaylistRemoteDataSource remoteDataSource;
   final CacheService cacheService;
 
   String _detailKey(String playlistId) => 'playlist_$playlistId';
+  String _ownedKey(String userId) => 'playlists_owned_$userId';
+  String _sharedKey(String userId) => 'playlists_shared_$userId';
 
   Future<Result<T>> _guard<T>(Future<T> Function() action) async {
     try {
@@ -72,20 +75,90 @@ final class PlaylistRepositoryImpl implements PlaylistRepository {
     });
   }
 
-  @override
-  Future<Result<List<PlaylistEntity>>> getOwnedPlaylists() {
-    return _guard(() async {
-      final raw = await remoteDataSource.getOwnedPlaylists();
-      return PlaylistJsonParser.parsePlaylistList(raw['playlists']);
-    });
+  Future<List<PlaylistEntity>?> _readCachedList(String key) async {
+    try {
+      final cached = await cacheService.read(key, allowExpired: true);
+      if (cached is Map<String, Object?>) {
+        return PlaylistJsonParser.parsePlaylistList(cached['playlists']);
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
-  Future<Result<List<PlaylistEntity>>> getSharedPlaylists() {
-    return _guard(() async {
+  Future<List<PlaylistEntity>?> getCachedOwnedPlaylists(String userId) =>
+      _readCachedList(_ownedKey(userId));
+
+  @override
+  Future<List<PlaylistEntity>?> getCachedSharedPlaylists(String userId) =>
+      _readCachedList(_sharedKey(userId));
+
+  @override
+  Future<Result<List<PlaylistEntity>>> getOwnedPlaylists({
+    String? cacheUserId,
+  }) async {
+    try {
+      final raw = await remoteDataSource.getOwnedPlaylists();
+      if (cacheUserId != null) {
+        await cacheService.write(
+          _ownedKey(cacheUserId),
+          raw,
+          ttl: _listCacheTtl,
+        );
+      }
+      return Success(PlaylistJsonParser.parsePlaylistList(raw['playlists']));
+    } on DioException catch (e) {
+      if (cacheUserId != null) {
+        final cached = await _readCachedList(_ownedKey(cacheUserId));
+        if (cached != null) return Success(cached);
+      }
+      return FailureResult(mapDioExceptionToFailure(e));
+    } catch (e) {
+      if (cacheUserId != null) {
+        final cached = await _readCachedList(_ownedKey(cacheUserId));
+        if (cached != null) return Success(cached);
+      }
+      return FailureResult(UnknownFailure(cause: e));
+    }
+  }
+
+  @override
+  Future<Result<List<PlaylistEntity>>> getSharedPlaylists({
+    String? cacheUserId,
+  }) async {
+    try {
       final raw = await remoteDataSource.getSharedPlaylists();
-      return PlaylistJsonParser.parsePlaylistList(raw['playlists']);
-    });
+      if (cacheUserId != null) {
+        await cacheService.write(
+          _sharedKey(cacheUserId),
+          raw,
+          ttl: _listCacheTtl,
+        );
+      }
+      return Success(PlaylistJsonParser.parsePlaylistList(raw['playlists']));
+    } on DioException catch (e) {
+      if (cacheUserId != null) {
+        final cached = await _readCachedList(_sharedKey(cacheUserId));
+        if (cached != null) return Success(cached);
+      }
+      return FailureResult(mapDioExceptionToFailure(e));
+    } catch (e) {
+      if (cacheUserId != null) {
+        final cached = await _readCachedList(_sharedKey(cacheUserId));
+        if (cached != null) return Success(cached);
+      }
+      return FailureResult(UnknownFailure(cause: e));
+    }
+  }
+
+  @override
+  Future<void> clearUserPlaylistCaches(String userId) async {
+    await Future.wait([
+      cacheService.delete(_ownedKey(userId)),
+      cacheService.delete(_sharedKey(userId)),
+    ]);
   }
 
   @override

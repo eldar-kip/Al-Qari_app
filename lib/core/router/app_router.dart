@@ -3,6 +3,7 @@ import 'package:al_qari_mobile/core/widgets/app_scaffold_with_nav.dart';
 import 'package:al_qari_mobile/core/widgets/settings_screen.dart';
 import 'package:al_qari_mobile/features/auth/presentation/screens/login_screen.dart';
 import 'package:al_qari_mobile/features/auth/presentation/screens/verify_token_screen.dart';
+import 'package:al_qari_mobile/features/downloads/presentation/screens/downloads_screen.dart';
 import 'package:al_qari_mobile/features/home/presentation/screens/home_screen.dart';
 import 'package:al_qari_mobile/features/playlists/presentation/screens/playlist_detail_screen.dart';
 import 'package:al_qari_mobile/features/playlists/presentation/screens/playlist_editor_screen.dart';
@@ -53,6 +54,14 @@ GoRouter goRouter(Ref ref) {
               ),
             ],
           ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.downloads,
+                builder: (context, state) => const DownloadsScreen(),
+              ),
+            ],
+          ),
         ],
       ),
       GoRoute(
@@ -87,6 +96,22 @@ GoRouter goRouter(Ref ref) {
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) =>
             PlaylistEditorScreen(playlistId: state.pathParameters['id']),
+      ),
+      GoRoute(
+        path: AppRoutes.downloadedSurah,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => SurahReaderScreen(
+          surahId: 1,
+          offlinePackId: state.pathParameters['packId'],
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.downloadedPlaylist,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => PlaylistDetailScreen(
+          playlistId: state.pathParameters['id'] ?? '',
+          isOfflineMode: true,
+        ),
       ),
       GoRoute(
         path: AppRoutes.settings,

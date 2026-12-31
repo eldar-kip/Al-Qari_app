@@ -22,6 +22,10 @@ final class FileAudioCacheRepository implements AudioCacheRepository {
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
+    final nomedia = File('${dir.path}/.nomedia');
+    if (!await nomedia.exists()) {
+      await nomedia.create();
+    }
     return dir;
   }
 

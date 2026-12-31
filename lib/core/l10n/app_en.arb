@@ -4,6 +4,7 @@
   "navHome": "Home",
   "navQuran": "Quran",
   "navPlaylists": "Playlists",
+  "navDownloads": "Downloads",
   "navProfile": "Profile",
   "navLogin": "Sign In",
   "commonBack": "Back",
@@ -48,6 +49,17 @@
   "offlineDeleteAudio": "Remove downloaded audio",
   "offlineDownloading": "Downloading audio...",
   "offlineDownloadComplete": "Surah saved for offline listening!",
+  "offlineDownloadPlaylist": "Download playlist",
+  "offlinePlaylistDownloadComplete": "Playlist saved for offline listening!",
+  "offlineModeBadge": "Offline",
+  "downloadsTabSurahs": "Surahs",
+  "downloadsTabPlaylists": "Playlists",
+  "downloadsSurahsEmpty": "No downloaded surahs yet. Tap the download icon next to a surah.",
+  "downloadsPlaylistsEmpty": "No downloaded playlists yet. Tap the download icon on a playlist card.",
+  "downloadsDeleteSurahTitle": "Remove downloaded surah?",
+  "downloadsDeleteSurahBody": "Text, tafsir, and audio (if not used by other downloads) will be removed from this device.",
+  "downloadsDeletePlaylistTitle": "Remove downloaded playlist?",
+  "downloadsDeletePlaylistBody": "The offline copy of this playlist will be removed from this device.",
   "loginTitle": "Sign in to Al-Qari",
   "loginSubtitle": "Enter your email and we will send you a passwordless magic link to sign in.",
   "loginEmailLabel": "Email address",
@@ -232,5 +244,13 @@
   "playlistNeedTrack": "Add at least one track before saving.",
   "playlistQuickSaveTitle": "Save selection to playlist",
   "playlistQuickSaveSuccess": "Playlist saved!",
-  "playlistOpen": "Open"
+  "playlistOpen": "Open",
+  "playlistTitleCopied": "Title copied: {title}",
+  "@playlistTitleCopied": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  }
 }

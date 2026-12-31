@@ -22,6 +22,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get navPlaylists => 'Плейлисты';
 
   @override
+  String get navDownloads => 'Скачанное';
+
+  @override
   String get navProfile => 'Профиль';
 
   @override
@@ -135,6 +138,44 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get offlineDownloadComplete =>
       'Сура сохранена для офлайн-прослушивания!';
+
+  @override
+  String get offlineDownloadPlaylist => 'Скачать плейлист';
+
+  @override
+  String get offlinePlaylistDownloadComplete =>
+      'Плейлист сохранён для офлайн-прослушивания!';
+
+  @override
+  String get offlineModeBadge => 'Офлайн';
+
+  @override
+  String get downloadsTabSurahs => 'Суры';
+
+  @override
+  String get downloadsTabPlaylists => 'Плейлисты';
+
+  @override
+  String get downloadsSurahsEmpty =>
+      'Скачанных сур пока нет. Нажмите значок загрузки рядом с сурой.';
+
+  @override
+  String get downloadsPlaylistsEmpty =>
+      'Скачанных плейлистов пока нет. Нажмите значок загрузки на карточке плейлиста.';
+
+  @override
+  String get downloadsDeleteSurahTitle => 'Удалить скачанную суру?';
+
+  @override
+  String get downloadsDeleteSurahBody =>
+      'Текст, тафсир и аудио (если не используются в других загрузках) будут удалены с устройства.';
+
+  @override
+  String get downloadsDeletePlaylistTitle => 'Удалить скачанный плейлист?';
+
+  @override
+  String get downloadsDeletePlaylistBody =>
+      'Офлайн-копия плейлиста будет удалена с устройства.';
 
   @override
   String get loginTitle => 'Вход в Al-Qari';
@@ -569,4 +610,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get playlistOpen => 'Открыть';
+
+  @override
+  String playlistTitleCopied(String title) {
+    return 'Название скопировано: $title';
+  }
 }

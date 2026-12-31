@@ -49,13 +49,15 @@ class HomeScreen extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
-          LastReadCard(
-            progress: lastRead,
-            onContinue: () => context.push(
-              '/quran/${lastRead.surahId}?verse=${lastRead.verseNumber}',
+          if (lastRead != null) ...[
+            LastReadCard(
+              progress: lastRead,
+              onContinue: () => context.push(
+                '/quran/${lastRead.surahId}?verse=${lastRead.verseNumber}',
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
+            const SizedBox(height: 16),
+          ],
           surahOfDayAsync.when(
             loading: () => const _LoadingCard(height: 168),
             error: (err, _) => _SectionErrorCard(
